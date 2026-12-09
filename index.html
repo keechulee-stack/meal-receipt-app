@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2f6fed">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="식대처리">
+  <title>식대처리</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 목록 화면 -->
+  <section id="screen-list" class="screen active">
+    <header class="topbar">
+      <button id="prev-month" class="icon-btn" aria-label="이전 달">‹</button>
+      <h1 id="month-label">2026년 12월</h1>
+      <button id="next-month" class="icon-btn" aria-label="다음 달">›</button>
+      <button id="open-settings" class="icon-btn settings" aria-label="설정">⚙</button>
+    </header>
+
+    <div class="summary">
+      <div><span class="label">건수</span><strong id="sum-count">0</strong></div>
+      <div><span class="label">합계</span><strong id="sum-total">0원</strong></div>
+      <div><span class="label">상한 초과</span><strong id="sum-over">0</strong></div>
+    </div>
+
+    <ul id="receipt-list" class="receipt-list"></ul>
+    <p id="empty-msg" class="empty">이 달에 저장된 영수증이 없어요.<br>아래 버튼으로 영수증을 추가하세요.</p>
+
+    <div class="fab-row">
+      <label class="fab">
+        📷 영수증 찍기
+        <input id="camera-input" type="file" accept="image/*" capture="environment" hidden>
+      </label>
+      <label class="fab secondary">
+        🖼 사진 고르기
+        <input id="gallery-input" type="file" accept="image/*" hidden>
+      </label>
+    </div>
+  </section>
+
+  <!-- 자르기 화면 -->
+  <section id="screen-crop" class="screen">
+    <header class="topbar">
+      <button id="crop-cancel" class="text-btn">취소</button>
+      <h1>영수증 영역 맞추기</h1>
+      <button id="crop-rotate" class="text-btn">↻ 회전</button>
+    </header>
+    <p class="hint">모서리의 동그라미를 끌어서 영수증만 남기세요.</p>
+    <div id="crop-stage" class="crop-stage">
+      <canvas id="crop-canvas"></canvas>
+    </div>
+    <div class="bottom-bar">
+      <button id="crop-done" class="primary-btn">다음</button>
+    </div>
+  </section>
+
+  <!-- 입력 화면 -->
+  <section id="screen-edit" class="screen">
+    <header class="topbar">
+      <button id="edit-cancel" class="text-btn">취소</button>
+      <h1 id="edit-title">영수증 정보</h1>
+      <button id="edit-delete" class="text-btn danger" hidden>삭제</button>
+    </header>
+    <div class="edit-body">
+      <img id="edit-preview" class="preview" alt="영수증">
+      <p id="edit-size" class="hint"></p>
+      <label class="field">날짜
+        <input id="f-date" type="date" required>
+      </label>
+      <label class="field">상호
+        <input id="f-store" type="text" placeholder="예: 김밥천국 강남점" autocomplete="off">
+      </label>
+      <label class="field">금액 (원)
+        <input id="f-amount" type="text" inputmode="numeric" placeholder="예: 9000" autocomplete="off">
+      </label>
+      <p id="over-warn" class="warn" hidden></p>
+    </div>
+    <div class="bottom-bar">
+      <button id="edit-save" class="primary-btn">저장</button>
+    </div>
+  </section>
+
+  <!-- 설정 화면 -->
+  <section id="screen-settings" class="screen">
+    <header class="topbar">
+      <button id="settings-back" class="text-btn">‹ 뒤로</button>
+      <h1>설정</h1>
+      <span></span>
+    </header>
+    <div class="edit-body">
+      <label class="field">한 건당 금액 상한선 (원)
+        <input id="s-cap" type="text" inputmode="numeric" placeholder="예: 10000">
+      </label>
+      <p class="hint">상한선을 넘는 영수증은 목록에서 빨간색으로 표시돼요. 비워두면 표시하지 않아요.</p>
+
+      <h2>저장 공간</h2>
+      <p id="storage-info" class="hint">계산 중…</p>
+      <p class="hint">영수증 사진은 이 휴대폰 브라우저 안에만 저장돼요. 브라우저 데이터를 지우면 함께 지워지니, 정산을 마친 달은 아래 버튼으로 정리하세요.</p>
+      <button id="delete-month" class="danger-btn">지금 보고 있는 달 기록 전체 삭제</button>
+    </div>
+  </section>
+
+  <div id="busy" class="busy" hidden><div class="spinner"></div><p id="busy-msg">처리 중…</p></div>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="db.js"></script>
+  <script src="scan.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
