@@ -218,6 +218,42 @@ async function openSettings() {
   }
 }
 
+function settingsChanged() {
+  return Number(onlyDigits($('s-cap').value)) !== getCap() ||
+    $('s-passcode').value.trim() !== (localStorage.getItem('passcode') || '');
+}
+
+// 암호가 맞는지 서버에 빈 요청을 보내 확인한다 (Claude는 부르지 않아서 비용 없음)
+async function checkPasscode(pass) {
+  if (!window.OCR_SERVER_URL || !pass) return 'skip';
+  try {
+    const res = await fetch(window.OCR_SERVER_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'image/jpeg', 'X-App-Passcode': pass },
+      body: new Blob([]),
+    });
+    if (res.status === 401) return 'wrong';
+    return 'ok'; // 암호가 맞으면 "사진이 비었어요"(413)가 온다
+  } catch {
+    return 'offline';
+  }
+}
+
+async function saveSettings() {
+  setCap(Number(onlyDigits($('s-cap').value)));
+  const pass = $('s-passcode').value.trim();
+  busy(true, '저장하는 중…');
+  const check = await checkPasscode(pass);
+  busy(false);
+  if (check === 'wrong') {
+    toast('앱 암호가 틀렸어요. 상한선만 저장했어요.');
+  } else {
+    pass ? localStorage.setItem('passcode', pass) : localStorage.removeItem('passcode');
+    toast(check === 'offline' ? '저장했어요. (서버 연결은 확인하지 못했어요)' : '저장했어요.');
+  }
+  updateOcrMode();
+}
+
 function updateOcrMode() {
   const server = !!window.OCR_SERVER_URL;
   const pass = !!localStorage.getItem('passcode');
@@ -264,14 +300,14 @@ function init() {
     e.target.classList.remove('auto');
   }));
   $('open-settings').onclick = openSettings;
-  $('settings-back').onclick = () => { show('list'); renderList(); };
-  $('s-cap').oninput = (e) => { formatAmountInput(e.target); setCap(Number(onlyDigits(e.target.value))); };
-  $('delete-month').onclick = onDeleteMonth;
-  $('s-passcode').oninput = (e) => {
-    const v = e.target.value.trim();
-    v ? localStorage.setItem('passcode', v) : localStorage.removeItem('passcode');
-    updateOcrMode();
+  $('settings-back').onclick = async () => {
+    if (settingsChanged() && confirm('바뀐 설정을 저장할까요?')) await saveSettings();
+    show('list');
+    renderList();
   };
+  $('s-cap').oninput = (e) => formatAmountInput(e.target);
+  $('delete-month').onclick = onDeleteMonth;
+  $('settings-save').onclick = saveSettings;
 
   // 브라우저가 공간이 부족할 때 임의로 지우지 않도록 요청
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();

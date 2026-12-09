@@ -126,3 +126,5 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .ocr-status.done { background: #e4ecdf; color: #2e5b3c; }
 .ocr-status.fail { background: #f6e1da; color: var(--accent); }
 .field input.auto { background: #fff6d6; }
+
+#settings-save { margin-top: 4px; }
