@@ -77,11 +77,10 @@ async function renderList() {
 
   const ul = $('receipt-list');
   ul.innerHTML = '';
-  let total = 0, over = 0;
+  let total = 0;
   for (const r of rows) {
     total += claimOf(r.amount, cap);
     const isOver = cap > 0 && r.amount > cap;
-    if (isOver) { over++; }
     const li = document.createElement('li');
     if (isOver) li.className = 'over';
     li.innerHTML = '<button type="button"><span class="date"></span><span class="store"></span><span class="amount"></span></button>';
@@ -99,8 +98,6 @@ async function renderList() {
   }
   $('sum-count').textContent = `청구 합계 ${rows.length}건`;
   $('sum-total').textContent = won(total);
-  $('sum-over').textContent = `${over}건`;
-  $('over-row').hidden = over === 0;
   $('empty-msg').hidden = rows.length > 0;
 }
 
