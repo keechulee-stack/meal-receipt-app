@@ -1,5 +1,5 @@
 // 영수증 글자 인식.
-// 지금은 무료 Tesseract(휴대폰 안에서 실행)를 쓰고, 나중에 Claude API로 바꿀 수 있게
+// Claude API(중계 서버 경유)로 읽는다. 앱 암호가 있어야 한다.
 // "엔진"만 갈아끼우는 구조로 만들었다. 엔진은 { read(blob, onProgress) → { text, fields } } 모양이면 된다.
 // fields = { date: 'YYYY-MM-DD' | '', store: '', amount: 숫자 | 0 }
 
@@ -114,51 +114,6 @@ const ReceiptParser = (() => {
 })();
 
 // ---------- 엔진: Tesseract (무료, 휴대폰 안에서 실행) ----------
-// 처음 한 번 인식 엔진과 한글 데이터(약 10MB)를 받아오고, 그 뒤로는 휴대폰에 보관해 둔 걸 쓴다.
-const TesseractEngine = (() => {
-  const CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';
-  let workerPromise;
-
-  function loadScript(src) {
-    return new Promise((resolve, reject) => {
-      if (window.Tesseract) return resolve();
-      const s = document.createElement('script');
-      s.src = src;
-      s.onload = resolve;
-      s.onerror = () => reject(new Error('인식 엔진을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'));
-      document.head.appendChild(s);
-    });
-  }
-
-  let progressCb = () => {};
-  async function getWorker() {
-    if (!workerPromise) {
-      workerPromise = (async () => {
-        const paths = window.OCR_PATHS || {}; // 테스트할 때만 로컬 경로로 바꿔 끼운다
-        await loadScript(paths.script || CDN);
-        const opts = { logger: (m) => progressCb(m) };
-        ['workerPath', 'corePath', 'langPath'].forEach((k) => paths[k] && (opts[k] = paths[k]));
-        return Tesseract.createWorker(['kor', 'eng'], 1, opts);
-      })();
-      workerPromise.catch(() => { workerPromise = null; });
-    }
-    return workerPromise;
-  }
-
-  return {
-    name: 'tesseract',
-    async read(blob, onProgress = () => {}) {
-      progressCb = (m) => {
-        if (m.status === 'recognizing text') onProgress(`글자 읽는 중 ${Math.round(m.progress * 100)}%`);
-        else if (/load|init/.test(m.status)) onProgress('인식 엔진 준비 중 (처음 한 번만 오래 걸려요)');
-      };
-      const worker = await getWorker();
-      const { data } = await worker.recognize(blob);
-      return { text: data.text, fields: ReceiptParser.parse(data.text) };
-    },
-  };
-})();
-
 // ---------- 엔진: Claude (중계 서버를 거쳐 Claude API 사용) ----------
 // 중계 서버 주소는 config.js의 OCR_SERVER_URL, 앱 암호는 각자 설정 화면에서 넣는다.
 const ClaudeEngine = (() => {
@@ -178,7 +133,7 @@ const ClaudeEngine = (() => {
         throw new Error('인식 서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.');
       }
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || `인식 서버 오류 (${res.status})`);
+      if (!res.ok) throw Object.assign(new Error(body.error || `인식 서버 오류 (${res.status})`), { status: res.status });
       return {
         text: '',
         fields: { date: body.date || '', store: body.store || '', amount: Number(body.amount) || 0 },
@@ -187,9 +142,10 @@ const ClaudeEngine = (() => {
   };
 })();
 
-// 서버 주소와 앱 암호가 있으면 Claude, 없으면 무료 Tesseract
+// 인식은 Claude만 쓴다 (무료 휴대폰 인식은 정확도가 낮아 뺐다). 암호가 없으면 401로 처리.
 const OCR = {
   read(blob, onProgress) {
-    return (ClaudeEngine.ready() ? ClaudeEngine : TesseractEngine).read(blob, onProgress);
+    if (!ClaudeEngine.ready()) return Promise.reject(Object.assign(new Error('앱 암호를 먼저 넣어 주세요.'), { status: 401 }));
+    return ClaudeEngine.read(blob, onProgress);
   },
 };

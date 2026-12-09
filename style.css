@@ -195,3 +195,6 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .month-hint { margin: -4px 20px 10px; text-align: center; font-size: 13px; color: var(--muted); }
 .fab-row { flex-wrap: wrap; row-gap: 0; padding-bottom: calc(env(safe-area-inset-bottom) + 6px); }
 .watermark { flex-basis: 100%; margin: 8px 0 0; text-align: center; font-size: 11px; letter-spacing: .06em; color: var(--muted); opacity: .75; pointer-events: none; }
+
+/* 암호 입력 유도: 칸을 잠깐 빨갛게 */
+#s-passcode.need { outline: 2px solid var(--red, #b3402a); outline-offset: 2px; }

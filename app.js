@@ -138,16 +138,20 @@ async function onPhoto(e) {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
-  if (ClaudeEngine.ready()) return multiPhoto(file);
-  busy(true, '사진 불러오는 중…');
-  try {
-    const canvas = await Scan.loadImage(file);
-    openCrop(canvas, 'single');
-  } catch (err) {
-    toast(err.message);
-  } finally {
-    busy(false);
-  }
+  if (!ClaudeEngine.ready()) return needPasscode('앱 암호를 먼저 넣어 주세요.');
+  return multiPhoto(file);
+}
+
+// 암호가 없거나 틀리면 인식하지 않고 설정 화면의 암호 칸으로 보낸다
+async function needPasscode(msg) {
+  busy(false);
+  await openSettings();
+  toast(msg);
+  const el = $('s-passcode');
+  el.classList.add('need');
+  el.scrollIntoView({ block: 'center' });
+  el.focus();
+  setTimeout(() => el.classList.remove('need'), 2500);
 }
 
 function openCrop(canvas, mode, corners) {
@@ -188,6 +192,7 @@ async function multiPhoto(file) {
     show('review');
   } catch (err) {
     console.error(err);
+    if (err.status === 401) return needPasscode('앱 암호가 맞지 않아요. 다시 넣어 주세요.');
     toast(`${err.message || '인식하지 못했어요.'} 직접 맞춰 주세요.`);
     if (canvas) openCrop(canvas, 'single');
   } finally {
@@ -489,9 +494,7 @@ function updateOcrMode() {
   const pass = !!localStorage.getItem('passcode');
   $('ocr-mode').textContent = server && pass
     ? '지금은 Claude로 영수증을 읽어요.'
-    : server
-      ? '앱 암호를 넣으면 Claude로 더 정확하게 읽어요. 지금은 휴대폰 안의 무료 인식을 써요.'
-      : '지금은 휴대폰 안의 무료 인식을 써요.';
+    : '앱 암호를 넣어야 영수증을 찍을 수 있어요.';
 }
 
 async function onDeleteMonth() {

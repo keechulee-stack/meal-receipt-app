@@ -61,7 +61,7 @@ const MultiScan = (() => {
       throw new Error('인식 서버에 연결하지 못했어요.');
     }
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error || `인식 서버 오류 (${res.status})`);
+    if (!res.ok) throw Object.assign(new Error(body.error || `인식 서버 오류 (${res.status})`), { status: res.status });
     const W = canvas.width, H = canvas.height;
     const clamp = (v, max) => Math.min(max, Math.max(0, Number(v) || 0));
     return (body.receipts || [])
