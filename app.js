@@ -282,7 +282,7 @@ function renderReview() {
       amt.classList.toggle('over', over);
       note.className = 'note';
       if (it.reading) note.textContent = '읽는 중…';
-      else if (over) { note.textContent = `상한 초과 → ${won(cap)}만 청구`; note.classList.add('bad'); }
+      else if (over) { note.innerHTML = ''; note.append(`상한 초과 → ${won(cap)}만 청구`, Object.assign(document.createElement('small'), { className: 'real', textContent: `영수증 ${won(a)}` })); note.classList.add('bad'); }
       else if (!date.value || !a) { note.textContent = `${!date.value ? '날짜' : '금액'}를 확인해 주세요`; note.classList.add('warn'); }
       else if (!it.refined) { note.textContent = '테두리가 정확하지 않을 수 있어요'; note.classList.add('warn'); }
       else note.textContent = '';
