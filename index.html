@@ -70,6 +70,23 @@
     </div>
   </section>
 
+  <!-- 여러 장 확인 화면 -->
+  <section id="screen-review" class="screen">
+    <header class="topbar">
+      <button id="review-cancel" class="text-btn">취소</button>
+      <h1 id="review-title">확인</h1>
+      <span></span>
+    </header>
+    <div class="edit-body">
+      <ul id="review-list" class="review-list"></ul>
+      <button id="review-add" class="ghost-btn">+ 빠진 영수증 직접 맞추기</button>
+      <p class="hint">틀린 칸은 바로 고치고, 잘못 잘린 영수증은 "모서리"를 눌러 맞추세요.</p>
+    </div>
+    <div class="bottom-bar">
+      <button id="review-save" class="primary-btn">모두 저장</button>
+    </div>
+  </section>
+
   <!-- 입력 화면 -->
   <section id="screen-edit" class="screen">
     <header class="topbar">
@@ -138,6 +155,7 @@
   <script src="db.js"></script>
   <script src="scan.js"></script>
   <script src="ocr.js"></script>
+  <script src="multiscan.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

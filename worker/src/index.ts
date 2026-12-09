@@ -30,14 +30,37 @@ const PROMPT = `이 사진은 한국 식당·카페 영수증(또는 카드 매�
 - amount: 손님이 실제로 낸 최종 금액(받을금액/결제금액/합계). 부가세·공급가액·할인액·거스름돈은 아님.
 읽을 수 없는 칸은 빈 문자열이나 0으로 둬. 추측해서 지어내지 마.`;
 
-const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
+// 여러 장 모드: 사진 한 장에 영수증이 여러 장 있을 때
+const Point = z.object({ x: z.number(), y: z.number() });
+const MultiResult = z.object({
+  receipts: z.array(
+    z.object({
+      corners: z.array(Point).describe("영수증 종이의 네 모서리 픽셀 좌표: 왼쪽 위, 오른쪽 위, 오른쪽 아래, 왼쪽 아래 순서"),
+      date: z.string().describe("결제 날짜 YYYY-MM-DD. 못 찾으면 빈 문자열"),
+      store: z.string().describe("가게 이름(상호). 못 찾으면 빈 문자열"),
+      amount: z.number().int().describe("실제로 결제한 최종 금액(원). 못 찾으면 0"),
+    }),
+  ),
+});
+
+function multiPrompt(w: number, h: number): string {
+  return `이 사진(가로 ${w}px, 세로 ${h}px)에는 한국 식당·카페 영수증이나 카드 매출전표가 한 장 이상 놓여 있어. 테이블에 대충 펼쳐 찍은 사진이라 기울어지거나 살짝 겹쳐 있을 수 있어.
+보이는 영수증 종이마다 하나씩 receipts에 넣어줘. 위쪽에 있는 것부터, 같은 높이면 왼쪽부터.
+- corners: 그 영수증 종이 가장자리의 네 모서리를 이 사진 기준 픽셀 좌표(정수)로. 순서는 영수증 글자 방향 기준 왼쪽 위, 오른쪽 위, 오른쪽 아래, 왼쪽 아래. 종이 바깥(테이블)은 넣지 마.
+- date: 결제(거래) 날짜를 YYYY-MM-DD로. 연도가 두 자리면 20을 붙여.
+- store: 가게 이름. 간판 이름 우선, 지점명 포함, 주소·전화번호 제외.
+- amount: 손님이 실제로 낸 최종 금액(받을금액/결제금액/합계). 부가세·공급가액·할인액·거스름돈은 아님.
+읽을 수 없는 칸은 빈 문자열이나 0으로. 지어내지 마. 영수증이 아닌 종이(메모, 명함 등)는 넣지 마.`;
+}
+
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 function cors(env: Env, origin: string | null): Record<string, string> {
   const allowed = env.ALLOWED_ORIGIN.split(",").map((s) => s.trim());
   return {
     "Access-Control-Allow-Origin": origin && allowed.includes(origin) ? origin : allowed[0],
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, X-App-Passcode",
+    "Access-Control-Allow-Headers": "Content-Type, X-App-Passcode, X-Image-Width, X-Image-Height",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
@@ -75,7 +98,37 @@ export default {
     const data = btoa(bin);
 
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+    const multi = new URL(request.url).pathname.replace(/\/+$/, "") === "/multi";
     try {
+      if (multi) {
+        const w = Number(request.headers.get("X-Image-Width")) || 0;
+        const hgt = Number(request.headers.get("X-Image-Height")) || 0;
+        if (!w || !hgt) return json({ error: "사진 크기 정보가 없어요." }, 400, h);
+        const response = await client.beta.messages.create({
+          model: "claude-opus-5-5",
+          max_tokens: 4000,
+          betas: ["server-side-fallback-2026-07-01"],
+          fallbacks: "default",
+          output_config: { effort: "low", format: zodOutputFormat(MultiResult) },
+          messages: [
+            {
+              role: "user",
+              content: [
+                { type: "image", source: { type: "base64", media_type: "image/jpeg", data } },
+                { type: "text", text: multiPrompt(w, hgt) },
+              ],
+            },
+          ],
+        });
+        if (response.stop_reason === "refusal") {
+          return json({ error: "이 사진은 인식하지 못했어요. 직접 맞춰 주세요." }, 422, h);
+        }
+        const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+        const parsed = MultiResult.safeParse(JSON.parse(text));
+        if (!parsed.success) return json({ error: "인식 결과를 읽지 못했어요." }, 502, h);
+        return json(parsed.data, 200, h);
+      }
+
       const response = await client.beta.messages.create({
         model: "claude-opus-5-5",
         max_tokens: 2000,

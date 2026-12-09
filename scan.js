@@ -255,7 +255,7 @@ const CropEditor = (() => {
 
   return {
     init,
-    start(sourceCanvas) { src = sourceCanvas; corners = defaultCorners(); layout(); },
+    start(sourceCanvas, initial) { src = sourceCanvas; corners = initial ? initial.map((c) => c.slice()) : defaultCorners(); layout(); },
     rotate() { src = Scan.rotate90(src); corners = defaultCorners(); layout(); },
     result() { return { src, corners: corners.map((c) => c.slice()) }; },
   };

@@ -147,3 +147,24 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .eye-btn .eye-off { display: none; }
 .eye-btn[aria-pressed="true"] .eye-open { display: none; }
 .eye-btn[aria-pressed="true"] .eye-off { display: block; }
+
+/* 여러 장 확인 화면 */
+.review-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.review-card { background: var(--paper); box-shadow: 0 2px 6px rgba(60,45,20,.12); padding: 10px; display: flex; gap: 10px; }
+.review-card .thumb { width: 64px; flex: none; position: relative; }
+.review-card .thumb img { width: 64px; height: 88px; object-fit: cover; object-position: top; display: block; background: #e9e3d6; }
+.review-card .num { position: absolute; left: 0; top: 0; background: var(--ink); color: var(--paper); font: 700 11px var(--mono); padding: 1px 5px; }
+.review-card .fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.review-card input { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 5px 0; font-family: var(--mono); font-size: 16px; color: var(--ink); border-radius: 0; }
+.review-card input:focus { outline: none; border-bottom-color: var(--ink); }
+.review-card input.amt { font-weight: 700; }
+.review-card input.over { color: var(--accent); border-bottom-color: var(--accent); }
+.review-card .note { font-size: 12px; color: var(--muted); min-height: 16px; }
+.review-card .note.bad { color: var(--accent); font-weight: 700; }
+.review-card .note.warn { color: #8a5a00; }
+.review-card .acts { display: flex; gap: 6px; margin-top: 2px; }
+.review-card .acts button { flex: 1; min-height: 36px; border: 1px solid var(--ink); background: transparent; border-radius: 4px; font-size: 13px; }
+.review-card .acts button.rm { border-color: var(--line); color: var(--muted); }
+.ghost-btn { width: 100%; margin-top: 12px; min-height: 48px; border: 2px dashed var(--line); background: transparent; border-radius: 4px; color: var(--muted); font-size: 14px; }
+/* 안내 문구는 화면 폭에 맞춰 한 줄로 (입력 글자 크기는 그대로 둬서 아이폰 확대 방지) */
+.ph { white-space: nowrap; overflow: hidden; text-overflow: clip; font-size: min(15px, calc((100vw - 80px) / 29)); }

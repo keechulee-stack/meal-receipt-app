@@ -83,18 +83,64 @@ function enableSwipe(el) {
 }
 
 // ---------- 사진 → 자르기 ----------
+// cropMode: 'single' (한 장 직접 맞추기) | 'fix' (확인 화면의 한 장 모서리 고치기) | 'add' (빠진 영수증 추가)
+state.cropMode = 'single';
+state.review = null; // { src, items: [{ image, corners, date, store, amount, refined }] }
+
 async function onPhoto(e) {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
+  if (ClaudeEngine.ready()) return multiPhoto(file);
   busy(true, '사진 불러오는 중…');
   try {
     const canvas = await Scan.loadImage(file);
-    show('crop');
-    // 화면이 보인 뒤에 크기를 계산해야 해서 한 프레임 늦춘다
-    requestAnimationFrame(() => CropEditor.start(canvas));
+    openCrop(canvas, 'single');
   } catch (err) {
     toast(err.message);
+  } finally {
+    busy(false);
+  }
+}
+
+function openCrop(canvas, mode, corners) {
+  state.cropMode = mode;
+  $('crop-done').textContent = mode === 'fix' ? '이 모서리로 바꾸기' : '다음';
+  show('crop');
+  // 화면이 보인 뒤에 크기를 계산해야 해서 한 프레임 늦춘다
+  requestAnimationFrame(() => CropEditor.start(canvas, corners));
+}
+
+// 사진 한 장 → Claude가 영수증들을 찾고 읽음 → 휴대폰이 모서리 다듬기 + 스캔 보정 → 확인 화면
+async function multiPhoto(file) {
+  busy(true, '사진 준비 중…');
+  let canvas;
+  try {
+    canvas = await MultiScan.loadForClaude(file);
+    busy(true, 'Claude가 영수증 찾는 중… (10초쯤)');
+    const found = await MultiScan.detect(canvas);
+    if (!found.length) {
+      busy(false);
+      toast('영수증을 찾지 못했어요. 직접 맞춰 주세요.');
+      return openCrop(canvas, 'single');
+    }
+    busy(true, `${found.length}장 자르고 보정하는 중…`);
+    await new Promise((r) => setTimeout(r, 30));
+    const gray = MultiScan.grayOf(canvas);
+    const items = [];
+    for (const r of found) {
+      const refined = MultiScan.refine(gray, r.corners);
+      const corners = refined || r.corners;
+      const image = await Scan.process(canvas, corners);
+      items.push({ image, corners, refined: !!refined, date: r.date, store: r.store, amount: r.amount });
+    }
+    state.review = { src: canvas, items };
+    renderReview();
+    show('review');
+  } catch (err) {
+    console.error(err);
+    toast(`${err.message || '인식하지 못했어요.'} 직접 맞춰 주세요.`);
+    if (canvas) openCrop(canvas, 'single');
   } finally {
     busy(false);
   }
@@ -107,11 +153,120 @@ async function onCropDone() {
   try {
     const { src, corners } = CropEditor.result();
     const image = await Scan.process(src, corners);
-    openEdit({ image, date: todayStr(), store: '', amount: '' }, true);
-    runOcr(image);
+    if (state.cropMode === 'fix') {
+      const it = state.review.items.at(state.fixIndex);
+      it.image = image; it.corners = corners; it.refined = true; it.manual = true;
+      state.review.src = src;
+      renderReview();
+      show('review');
+    } else if (state.cropMode === 'add') {
+      const it = { image, corners, refined: true, manual: true, date: '', store: '', amount: 0, reading: true };
+      state.review.items.push(it);
+      state.review.src = src;
+      renderReview();
+      show('review');
+      try {
+        const { fields } = await OCR.read(image);
+        Object.assign(it, { date: fields.date, store: fields.store, amount: fields.amount });
+      } catch (err) {
+        console.error(err);
+      }
+      it.reading = false;
+      renderReview();
+    } else {
+      openEdit({ image, date: todayStr(), store: '', amount: '' }, true);
+      runOcr(image);
+    }
   } catch (err) {
     console.error(err);
     toast('보정 중 문제가 생겼어요. 다시 시도해 주세요.');
+  } finally {
+    busy(false);
+  }
+}
+
+// ---------- 여러 장 확인 ----------
+let reviewUrls = [];
+function renderReview() {
+  const items = state.review.items;
+  const cap = getCap();
+  reviewUrls.forEach(URL.revokeObjectURL);
+  reviewUrls = [];
+  $('review-title').textContent = `${items.length}장 확인`;
+  $('review-save').textContent = items.length ? `${items.length}장 모두 저장` : '저장할 영수증이 없어요';
+  $('review-save').disabled = !items.length;
+  const ul = $('review-list');
+  ul.innerHTML = '';
+  items.forEach((it, i) => {
+    const url = URL.createObjectURL(it.image);
+    reviewUrls.push(url);
+    const li = document.createElement('li');
+    li.className = 'review-card';
+    li.innerHTML = `
+      <div class="thumb"><img alt=""><span class="num"></span></div>
+      <div class="fields">
+        <input class="date" type="date" aria-label="날짜">
+        <input class="store" type="text" placeholder="상호" aria-label="상호" autocomplete="off">
+        <input class="amt" type="text" inputmode="numeric" placeholder="금액" aria-label="금액" autocomplete="off">
+        <div class="note"></div>
+        <div class="acts"><button type="button" class="fix">모서리</button><button type="button" class="rm">빼기</button></div>
+      </div>`;
+    li.querySelector('img').src = url;
+    li.querySelector('.num').textContent = String(i + 1);
+    const date = li.querySelector('.date'), store = li.querySelector('.store'), amt = li.querySelector('.amt');
+    date.value = it.date || '';
+    store.value = it.store || '';
+    amt.value = it.amount ? Number(it.amount).toLocaleString('ko-KR') : '';
+    const note = li.querySelector('.note');
+    const updateNote = () => {
+      const a = Number(onlyDigits(amt.value));
+      const over = cap > 0 && a > cap;
+      amt.classList.toggle('over', over);
+      note.className = 'note';
+      if (it.reading) note.textContent = '읽는 중…';
+      else if (over) { note.textContent = `상한 ${won(cap)} 초과 (+${(a - cap).toLocaleString('ko-KR')})`; note.classList.add('bad'); }
+      else if (!date.value || !a) { note.textContent = `${!date.value ? '날짜' : '금액'}를 확인해 주세요`; note.classList.add('warn'); }
+      else if (!it.refined) { note.textContent = '테두리가 정확하지 않을 수 있어요'; note.classList.add('warn'); }
+      else note.textContent = '';
+    };
+    date.oninput = () => { it.date = date.value; updateNote(); };
+    store.oninput = () => { it.store = store.value; };
+    amt.oninput = () => { formatAmountInput(amt); it.amount = Number(onlyDigits(amt.value)); updateNote(); };
+    li.querySelector('.fix').onclick = () => { state.fixIndex = i; openCrop(state.review.src, 'fix', it.corners); };
+    li.querySelector('.rm').onclick = () => { items.splice(i, 1); renderReview(); };
+    updateNote();
+    ul.appendChild(li);
+  });
+}
+
+async function onReviewSave() {
+  const items = state.review.items;
+  const missing = items.findIndex((it) => !it.date || !it.amount);
+  if (missing >= 0) return toast(`${missing + 1}번 영수증의 날짜와 금액을 넣어 주세요.`);
+  busy(true, '저장하는 중…');
+  try {
+    const now = Date.now();
+    for (const [i, it] of items.entries()) {
+      await DB.put({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(now) + i + Math.random(),
+        createdAt: now + i,
+        image: it.image,
+        date: it.date,
+        store: (it.store || '').trim(),
+        amount: it.amount,
+      });
+    }
+    // 가장 많이 들어간 달로 이동
+    const months = items.map((it) => it.date.slice(0, 7));
+    state.month = months.sort((a, b) => months.filter((m) => m === b).length - months.filter((m) => m === a).length).at(0);
+    const n = items.length;
+    state.review = null;
+    show('list');
+    await renderList();
+    toast(`${n}장 저장했어요.`);
+  } catch (err) {
+    console.error(err);
+    toast('저장하지 못했어요. 저장 공간을 확인해 주세요.');
   } finally {
     busy(false);
   }
@@ -308,7 +463,14 @@ function init() {
   enableSwipe($('screen-list'));
   $('camera-input').onchange = onPhoto;
   $('gallery-input').onchange = onPhoto;
-  $('crop-cancel').onclick = () => show('list');
+  $('crop-cancel').onclick = () => show(state.cropMode === 'single' ? 'list' : 'review');
+  $('review-cancel').onclick = () => {
+    if (state.review && state.review.items.length && !confirm('확인 중인 영수증을 저장하지 않고 나갈까요?')) return;
+    state.review = null;
+    show('list');
+  };
+  $('review-save').onclick = onReviewSave;
+  $('review-add').onclick = () => openCrop(state.review.src, 'add');
   $('crop-rotate').onclick = () => CropEditor.rotate();
   $('crop-done').onclick = onCropDone;
   $('edit-cancel').onclick = () => { ocrToken++; show('list'); };
