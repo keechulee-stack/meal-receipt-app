@@ -424,9 +424,15 @@ async function saveSettings() {
     toast('앱 암호가 틀렸어요. 상한선만 저장했어요.');
   } else {
     pass ? localStorage.setItem('passcode', pass) : localStorage.removeItem('passcode');
+    updateOcrMode();
     toast(check === 'offline' ? '저장했어요. (서버 연결은 확인하지 못했어요)' : '저장했어요.');
+    // 저장되면 홈(목록) 화면으로
+    show('list');
+    renderList();
+    return true;
   }
   updateOcrMode();
+  return false;
 }
 
 function updateOcrMode() {
@@ -484,7 +490,7 @@ function init() {
   }));
   $('open-settings').onclick = openSettings;
   $('settings-back').onclick = async () => {
-    if (settingsChanged() && confirm('바뀐 설정을 저장할까요?')) await saveSettings();
+    if (settingsChanged() && confirm('바뀐 설정을 저장할까요?') && !(await saveSettings())) return;
     show('list');
     renderList();
   };
