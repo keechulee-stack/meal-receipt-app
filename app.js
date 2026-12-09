@@ -271,21 +271,26 @@ function renderReview() {
     const date = li.querySelector('.date'), store = li.querySelector('.store'), amt = li.querySelector('.amt');
     date.value = it.date || '';
     store.value = it.store || '';
-    amt.value = it.amount ? Number(it.amount).toLocaleString('ko-KR') : '';
+    const fmt = (n) => (n ? Number(n).toLocaleString('ko-KR') : '');
+    // 금액 칸에는 청구 금액(상한 적용)을 보여주고, 누르면 영수증 금액으로 바뀌어 고칠 수 있다
+    const showClaim = () => { amt.value = fmt(claimOf(it.amount, cap)); };
+    showClaim();
     const note = li.querySelector('.note');
     const updateNote = () => {
-      const a = Number(onlyDigits(amt.value));
+      const a = Number(it.amount) || 0;
       const over = cap > 0 && a > cap;
       amt.classList.toggle('over', over);
       note.className = 'note';
       if (it.reading) note.textContent = '읽는 중…';
-      else if (over) { note.textContent = `상한 초과 → ${won(cap)}만 청구 (−${(a - cap).toLocaleString('ko-KR')})`; note.classList.add('bad'); }
+      else if (over) { note.textContent = `영수증 ${a.toLocaleString('ko-KR')}원 · 상한 적용 (−${(a - cap).toLocaleString('ko-KR')})`; note.classList.add('bad', 'real-amt'); }
       else if (!date.value || !a) { note.textContent = `${!date.value ? '날짜' : '금액'}를 확인해 주세요`; note.classList.add('warn'); }
       else if (!it.refined) { note.textContent = '테두리가 정확하지 않을 수 있어요'; note.classList.add('warn'); }
       else note.textContent = '';
     };
     date.oninput = () => { it.date = date.value; updateNote(); };
     store.oninput = () => { it.store = store.value; };
+    amt.onfocus = () => { amt.value = fmt(it.amount); };
+    amt.onblur = () => { showClaim(); updateNote(); };
     amt.oninput = () => { formatAmountInput(amt); it.amount = Number(onlyDigits(amt.value)); updateNote(); };
     li.querySelector('.fix').onclick = () => { state.fixIndex = i; openCrop(state.review.src, 'fix', it.corners); };
     li.querySelector('.rm').onclick = () => { items.splice(i, 1); renderReview(); };
