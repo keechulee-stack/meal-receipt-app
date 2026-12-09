@@ -168,3 +168,15 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .ghost-btn { width: 100%; margin-top: 12px; min-height: 48px; border: 2px dashed var(--line); background: transparent; border-radius: 4px; color: var(--muted); font-size: 14px; }
 /* 안내 문구: 원래 15px에서 2px 줄임 (입력 글자 크기는 그대로 둬서 아이폰 확대 방지) */
 .ph { font-size: 13px; }
+
+/* 확인 화면: 영수증 모양(세로로 긴) 그대로 크게 */
+.review-guide { margin: 0 0 12px; font-size: 13px; line-height: 1.6; color: var(--muted); background: #efe8d8; padding: 10px 12px; }
+.review-guide b { color: var(--ink); }
+.review-card { align-items: flex-start; }
+.review-card .thumb { width: 42%; max-width: 170px; }
+.review-card .thumb img { width: 100%; height: auto; max-height: 300px; object-fit: contain; object-position: top center; box-shadow: 0 0 0 1px #e4ddcd; background: #fff; }
+.review-card .fields { gap: 6px; }
+.review-card .acts { gap: 6px; margin-top: 6px; }
+.review-card .acts button { min-height: 40px; }
+.receipt-list .amount { text-align: right; }
+.receipt-list .real { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }

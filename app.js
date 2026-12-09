@@ -11,6 +11,8 @@ const state = {
 };
 
 function getCap() { return Number(localStorage.getItem('cap') || 0); }
+// 청구 금액 = 영수증 금액과 한 건당 상한 중 작은 값 (영수증 금액은 그대로 보관)
+function claimOf(amount, cap = getCap()) { return cap > 0 ? Math.min(amount || 0, cap) : (amount || 0); }
 function setCap(v) { v ? localStorage.setItem('cap', String(v)) : localStorage.removeItem('cap'); }
 
 function show(screen) {
@@ -36,23 +38,29 @@ async function renderList() {
 
   const ul = $('receipt-list');
   ul.innerHTML = '';
-  let total = 0, over = 0;
+  let total = 0, over = 0, cut = 0;
   for (const r of rows) {
-    total += r.amount || 0;
+    total += claimOf(r.amount, cap);
     const isOver = cap > 0 && r.amount > cap;
-    if (isOver) over++;
+    if (isOver) { over++; cut += r.amount - cap; }
     const li = document.createElement('li');
     if (isOver) li.className = 'over';
     li.innerHTML = '<button type="button"><span class="date"></span><span class="store"></span><span class="amount"></span></button>';
     li.querySelector('.date').textContent = r.date.slice(5).replace('-', '/');
     li.querySelector('.store').textContent = (r.store || '(상호 없음)') + (isOver ? '*' : '');
-    li.querySelector('.amount').textContent = (r.amount || 0).toLocaleString('ko-KR');
+    li.querySelector('.amount').textContent = claimOf(r.amount, cap).toLocaleString('ko-KR');
+    if (isOver) {
+      const real = document.createElement('span');
+      real.className = 'real';
+      real.textContent = `영수증 ${(r.amount || 0).toLocaleString('ko-KR')}`;
+      li.querySelector('.amount').appendChild(real);
+    }
     li.querySelector('button').addEventListener('click', () => openEdit(r));
     ul.appendChild(li);
   }
-  $('sum-count').textContent = `합계 ${rows.length}건`;
+  $('sum-count').textContent = `청구 합계 ${rows.length}건`;
   $('sum-total').textContent = total.toLocaleString('ko-KR');
-  $('sum-over').textContent = `${over}건`;
+  $('sum-over').textContent = `${over}건 (−${cut.toLocaleString('ko-KR')})`;
   $('over-row').hidden = over === 0;
   $('empty-msg').hidden = rows.length > 0;
 }
@@ -209,7 +217,7 @@ function renderReview() {
         <input class="store" type="text" placeholder="상호" aria-label="상호" autocomplete="off">
         <input class="amt" type="text" inputmode="numeric" placeholder="금액" aria-label="금액" autocomplete="off">
         <div class="note"></div>
-        <div class="acts"><button type="button" class="fix">모서리</button><button type="button" class="rm">빼기</button></div>
+        <div class="acts"><button type="button" class="fix">자르기 수정</button><button type="button" class="rm">제외</button></div>
       </div>`;
     li.querySelector('img').src = url;
     li.querySelector('.num').textContent = String(i + 1);
@@ -224,7 +232,7 @@ function renderReview() {
       amt.classList.toggle('over', over);
       note.className = 'note';
       if (it.reading) note.textContent = '읽는 중…';
-      else if (over) { note.textContent = `상한 ${won(cap)} 초과 (+${(a - cap).toLocaleString('ko-KR')})`; note.classList.add('bad'); }
+      else if (over) { note.textContent = `상한 초과 → ${won(cap)}만 청구 (−${(a - cap).toLocaleString('ko-KR')})`; note.classList.add('bad'); }
       else if (!date.value || !a) { note.textContent = `${!date.value ? '날짜' : '금액'}를 확인해 주세요`; note.classList.add('warn'); }
       else if (!it.refined) { note.textContent = '테두리가 정확하지 않을 수 있어요'; note.classList.add('warn'); }
       else note.textContent = '';
@@ -333,7 +341,7 @@ function updateOverWarn() {
   const over = cap > 0 && amt > cap;
   $('over-warn').hidden = !over;
   $('f-amount').classList.toggle('over', over);
-  if (over) $('over-warn').textContent = `상한 ${won(cap)} 초과 (+${(amt - cap).toLocaleString('ko-KR')})`;
+  if (over) $('over-warn').textContent = `상한 초과 → ${won(cap)}만 청구해요 (영수증보다 ${(amt - cap).toLocaleString('ko-KR')}원 적게)`;
 }
 
 async function onSave() {
