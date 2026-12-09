@@ -11,6 +11,8 @@
   --mono: 'Nanum Gothic Coding', ui-monospace, monospace;
 }
 html, body { margin: 0; height: 100%; }
+/* 버튼을 빠르게 연달아 눌러도 화면이 확대되지 않게 (두 번 탭 확대 끄기, 손가락 두 개 확대는 그대로) */
+html, body, button, label, input, a { touch-action: manipulation; }
 body {
   font-family: 'Noto Sans KR', -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   background: var(--bg);
@@ -28,7 +30,11 @@ button { font: inherit; cursor: pointer; color: inherit; }
   padding: calc(env(safe-area-inset-top) + 14px) 12px 6px 20px;
 }
 .brand { font-size: 22px; font-weight: 800; }
-.month-nav { display: flex; align-items: center; font-family: var(--mono); font-size: 16px; }
+.month-nav { display: flex; align-items: center; font-family: var(--mono); font-size: 16px; user-select: none; -webkit-user-select: none; }
+.month-nav .icon-btn { min-width: 48px; min-height: 48px; }
+.paper-wrap { transition: transform .18s ease, opacity .18s ease; }
+.paper-wrap.slide-l { transform: translateX(-24px); opacity: .3; }
+.paper-wrap.slide-r { transform: translateX(24px); opacity: .3; }
 .icon-btn { background: none; border: 0; padding: 8px 10px; font-size: 22px; line-height: 1; display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 
 /* 다른 화면 머리 */

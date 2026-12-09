@@ -57,11 +57,29 @@ async function renderList() {
   $('empty-msg').hidden = rows.length > 0;
 }
 
-function shiftMonth(delta) {
+async function shiftMonth(delta) {
   const [y, m] = state.month.split('-').map(Number);
   const d = new Date(y, m - 1 + delta, 1);
   state.month = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
-  renderList();
+  const wrap = document.querySelector('.paper-wrap');
+  wrap.classList.add(delta > 0 ? 'slide-l' : 'slide-r');
+  await renderList();
+  requestAnimationFrame(() => wrap.classList.remove('slide-l', 'slide-r'));
+}
+
+// 목록 화면을 왼쪽/오른쪽으로 밀면 다음 달/이전 달
+function enableSwipe(el) {
+  let x0 = null, y0 = 0;
+  el.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) { x0 = null; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+  }, { passive: true });
+  el.addEventListener('touchend', (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) shiftMonth(dx < 0 ? 1 : -1);
+  }, { passive: true });
 }
 
 // ---------- 사진 → 자르기 ----------
@@ -285,6 +303,7 @@ function init() {
   CropEditor.init($('crop-canvas'));
   $('prev-month').onclick = () => shiftMonth(-1);
   $('next-month').onclick = () => shiftMonth(1);
+  enableSwipe($('screen-list'));
   $('camera-input').onchange = onPhoto;
   $('gallery-input').onchange = onPhoto;
   $('crop-cancel').onclick = () => show('list');
