@@ -1,6 +1,6 @@
 // 앱 파일을 휴대폰에 보관해서 인터넷이 약해도 열리게 하는 서비스 워커.
 // 파일을 고치면 VERSION 숫자를 올려야 휴대폰이 새 버전을 받는다.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const FILES = [
   './', 'index.html', 'style.css', 'db.js', 'scan.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',

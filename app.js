@@ -8,7 +8,6 @@ const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(
 const state = {
   month: todayStr().slice(0, 7), // 'YYYY-MM'
   editing: null,                 // 수정 중인 영수증 (새로 만들 땐 image만 있음)
-  thumbUrls: [],
 };
 
 function getCap() { return Number(localStorage.getItem('cap') || 0); }
@@ -30,12 +29,11 @@ function toast(msg) {
 // ---------- 목록 ----------
 async function renderList() {
   const [y, m] = state.month.split('-');
-  $('month-label').textContent = `${y}년 ${Number(m)}월`;
+  $('month-label').textContent = `${y}.${m}`;
+  $('paper-title').textContent = `*** ${Number(m)}월 식대 ***`;
   const rows = await DB.listMonth(state.month);
   const cap = getCap();
 
-  state.thumbUrls.forEach(URL.revokeObjectURL);
-  state.thumbUrls = [];
   const ul = $('receipt-list');
   ul.innerHTML = '';
   let total = 0, over = 0;
@@ -43,22 +41,19 @@ async function renderList() {
     total += r.amount || 0;
     const isOver = cap > 0 && r.amount > cap;
     if (isOver) over++;
-    const url = URL.createObjectURL(r.image);
-    state.thumbUrls.push(url);
     const li = document.createElement('li');
     if (isOver) li.className = 'over';
-    li.innerHTML = `<img alt=""><div class="info"><div class="store"></div><div class="date"></div></div><div class="amount"></div>`;
-    li.querySelector('img').src = url;
-    li.querySelector('.store').textContent = r.store || '(상호 없음)';
-    li.querySelector('.date').textContent = r.date.slice(5).replace('-', '/') + (isOver ? ` · 상한 ${won(r.amount - cap)} 초과` : '');
-    li.querySelector('.amount').textContent = won(r.amount);
-    li.addEventListener('click', () => openEdit(r));
+    li.innerHTML = '<button type="button"><span class="date"></span><span class="store"></span><span class="amount"></span></button>';
+    li.querySelector('.date').textContent = r.date.slice(5).replace('-', '/');
+    li.querySelector('.store').textContent = (r.store || '(상호 없음)') + (isOver ? '*' : '');
+    li.querySelector('.amount').textContent = (r.amount || 0).toLocaleString('ko-KR');
+    li.querySelector('button').addEventListener('click', () => openEdit(r));
     ul.appendChild(li);
   }
-  $('sum-count').textContent = rows.length;
-  $('sum-total').textContent = won(total);
-  $('sum-over').textContent = over;
-  $('sum-over').classList.toggle('has', over > 0);
+  $('sum-count').textContent = `합계 ${rows.length}건`;
+  $('sum-total').textContent = total.toLocaleString('ko-KR');
+  $('sum-over').textContent = `${over}건`;
+  $('over-row').hidden = over === 0;
   $('empty-msg').hidden = rows.length > 0;
 }
 
@@ -125,7 +120,8 @@ function updateOverWarn() {
   const amt = Number(onlyDigits($('f-amount').value));
   const over = cap > 0 && amt > cap;
   $('over-warn').hidden = !over;
-  if (over) $('over-warn').textContent = `상한선 ${won(cap)}보다 ${won(amt - cap)} 많아요.`;
+  $('f-amount').classList.toggle('over', over);
+  if (over) $('over-warn').textContent = `상한 ${won(cap)} 초과 (+${(amt - cap).toLocaleString('ko-KR')})`;
 }
 
 async function onSave() {

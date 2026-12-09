@@ -3,41 +3,52 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#2f6fed">
+  <meta name="theme-color" content="#f6f1e6">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="식대처리">
-  <title>식대처리</title>
+  <meta name="apple-mobile-web-app-title" content="밥값노트">
+  <title>밥값노트</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Nanum+Gothic+Coding:wght@400;700&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <!-- 목록 화면 -->
   <section id="screen-list" class="screen active">
-    <header class="topbar">
-      <button id="prev-month" class="icon-btn" aria-label="이전 달">‹</button>
-      <h1 id="month-label">2026년 12월</h1>
-      <button id="next-month" class="icon-btn" aria-label="다음 달">›</button>
-      <button id="open-settings" class="icon-btn settings" aria-label="설정">⚙</button>
+    <header class="home-head">
+      <strong class="brand">밥값노트</strong>
+      <div class="month-nav">
+        <button id="prev-month" class="icon-btn" aria-label="이전 달">‹</button>
+        <span id="month-label">2026.12</span>
+        <button id="next-month" class="icon-btn" aria-label="다음 달">›</button>
+      </div>
+      <button id="open-settings" class="icon-btn" aria-label="설정">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
     </header>
 
-    <div class="summary">
-      <div><span class="label">건수</span><strong id="sum-count">0</strong></div>
-      <div><span class="label">합계</span><strong id="sum-total">0원</strong></div>
-      <div><span class="label">상한 초과</span><strong id="sum-over">0</strong></div>
+    <div class="paper-wrap">
+      <div class="paper">
+        <div id="paper-title" class="paper-title">*** 12월 식대 ***</div>
+        <div class="dash"></div>
+        <ul id="receipt-list" class="receipt-list"></ul>
+        <p id="empty-msg" class="empty">아직 영수증이 없어요.<br>아래 버튼으로 추가하세요.</p>
+        <div class="dash"></div>
+        <div class="total-row"><span id="sum-count">합계 0건</span><span id="sum-total">0</span></div>
+        <div id="over-row" class="over-row" hidden><span>상한 초과</span><span id="sum-over">0건</span></div>
+      </div>
+      <div class="zigzag"></div>
     </div>
-
-    <ul id="receipt-list" class="receipt-list"></ul>
-    <p id="empty-msg" class="empty">이 달에 저장된 영수증이 없어요.<br>아래 버튼으로 영수증을 추가하세요.</p>
 
     <div class="fab-row">
       <label class="fab">
-        📷 영수증 찍기
+        영수증 찍기
         <input id="camera-input" type="file" accept="image/*" capture="environment" hidden>
       </label>
       <label class="fab secondary">
-        🖼 사진 고르기
+        사진 고르기
         <input id="gallery-input" type="file" accept="image/*" hidden>
       </label>
     </div>
@@ -75,7 +86,7 @@
       <label class="field">상호
         <input id="f-store" type="text" placeholder="예: 김밥천국 강남점" autocomplete="off">
       </label>
-      <label class="field">금액 (원)
+      <label class="field">금액
         <input id="f-amount" type="text" inputmode="numeric" placeholder="예: 9000" autocomplete="off">
       </label>
       <p id="over-warn" class="warn" hidden></p>

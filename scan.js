@@ -198,7 +198,7 @@ const CropEditor = (() => {
     ctx.closePath();
     ctx.fill('evenodd');
     ctx.restore();
-    ctx.strokeStyle = '#4da3ff';
+    ctx.strokeStyle = '#f2b8a8';
     ctx.lineWidth = 2;
     ctx.beginPath();
     p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
@@ -207,7 +207,7 @@ const CropEditor = (() => {
     p.forEach(([x, y]) => {
       ctx.beginPath();
       ctx.arc(x, y, HANDLE, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(77,163,255,.35)';
+      ctx.fillStyle = 'rgba(242,184,168,.35)';
       ctx.fill();
       ctx.stroke();
     });
