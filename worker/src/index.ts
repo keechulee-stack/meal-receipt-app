@@ -5,6 +5,9 @@
 // 비밀값(Cloudflare에 등록):
 //   ANTHROPIC_API_KEY  내 Claude API 키
 //   APP_PASSCODE       앱 설정에 넣는 암호 (아무나 내 크레딧을 쓰지 못하게)
+//   MAIL_SCRIPT_URL    메일 발송용 Google Apps Script 웹 앱 주소 (worker/mail-script.gs)
+//   MAIL_SECRET        Apps Script와 같이 정해 둔 비밀 문구 (스크립트 주소만 알아서는 못 보내게)
+//   MANAGER_EMAIL      식대 담당자 메일 주소 (모든 PDF 메일에 함께 들어간다)
 // 일반 설정(wrangler.toml):
 //   ALLOWED_ORIGIN     앱 주소 (https://keechulee-stack.github.io)
 
@@ -16,6 +19,55 @@ interface Env {
   ANTHROPIC_API_KEY: string;
   APP_PASSCODE: string;
   ALLOWED_ORIGIN: string;
+  MAIL_SCRIPT_URL?: string;
+  MAIL_SECRET?: string;
+  MANAGER_EMAIL?: string;
+}
+
+const MAX_PDF_BYTES = 15 * 1024 * 1024;
+const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+
+// 앱이 만든 PDF를 Apps Script로 넘겨 현철님 Gmail로 보낸다 (본인 + 담당자)
+async function sendMail(request: Request, env: Env, h: Record<string, string>): Promise<Response> {
+  if (!env.MAIL_SCRIPT_URL || !env.MAIL_SECRET) {
+    return json({ error: "메일 발송이 아직 설정되지 않았어요." }, 503, h);
+  }
+  const to = (request.headers.get("X-Mail-To") || "").trim();
+  if (!EMAIL_RE.test(to)) return json({ error: "받을 메일 주소를 확인해 주세요." }, 400, h);
+  const dec = (k: string) => {
+    try { return decodeURIComponent(request.headers.get(k) || ""); } catch { return ""; }
+  };
+  const name = dec("X-Mail-Name").slice(0, 40);
+  const month = dec("X-Mail-Month").slice(0, 20); // 예: 2026년 12월
+  if (!(request.headers.get("Content-Type") || "").startsWith("application/pdf")) {
+    return json({ error: "PDF만 보낼 수 있어요." }, 415, h);
+  }
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.length === 0 || bytes.length > MAX_PDF_BYTES) {
+    return json({ error: "PDF 크기가 너무 크거나 비었어요." }, 413, h);
+  }
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+
+  const recipients = [to];
+  const manager = (env.MANAGER_EMAIL || "").trim();
+  if (EMAIL_RE.test(manager) && manager.toLowerCase() !== to.toLowerCase()) recipients.push(manager);
+  const who = name ? `${name} ` : "";
+  const res = await fetch(env.MAIL_SCRIPT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      secret: env.MAIL_SECRET,
+      to: recipients,
+      subject: `[밥값노트] ${who}${month} 식대 영수증`,
+      body: `${who}${month} 식대 영수증 PDF를 보내드립니다.\n\n- 밥값노트에서 자동 발송된 메일입니다.`,
+      filename: `식대_${month.replace(/\s+/g, "")}${name ? "_" + name : ""}.pdf`,
+      pdf: btoa(bin),
+    }),
+  }).catch(() => null);
+  const out = res ? ((await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null) : null;
+  if (!out || !out.ok) return json({ error: (out && out.error) || "메일을 보내지 못했어요. 잠시 뒤 다시 해 주세요." }, 502, h);
+  return json({ ok: true, to: recipients }, 200, h);
 }
 
 const Receipt = z.object({
@@ -60,7 +112,7 @@ function cors(env: Env, origin: string | null): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": origin && allowed.includes(origin) ? origin : allowed[0],
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, X-App-Passcode, X-Image-Width, X-Image-Height",
+    "Access-Control-Allow-Headers": "Content-Type, X-App-Passcode, X-Image-Width, X-Image-Height, X-Mail-To, X-Mail-Name, X-Mail-Month",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
   };
@@ -82,6 +134,8 @@ export default {
     if (!env.APP_PASSCODE || request.headers.get("X-App-Passcode") !== env.APP_PASSCODE) {
       return json({ error: "앱 암호가 맞지 않아요. 설정에서 확인해 주세요." }, 401, h);
     }
+
+    if (new URL(request.url).pathname.replace(/\/+$/, "") === "/mail") return sendMail(request, env, h);
 
     const type = request.headers.get("Content-Type") || "";
     if (!type.startsWith("image/jpeg")) return json({ error: "JPEG 사진만 받아요." }, 415, h);
