@@ -146,12 +146,13 @@ async function onPhoto(e) {
 async function needPasscode(msg) {
   busy(false);
   await openSettings();
-  toast(msg);
+  // 토스트는 금방 사라져서, 암호 칸 바로 아래에 계속 남는 문구로 보여준다 (다른 화면에 갔다 오면 원래대로)
   const el = $('s-passcode');
   el.classList.add('need');
+  $('ocr-mode').textContent = msg;
+  $('ocr-mode').classList.add('need-msg');
   el.scrollIntoView({ block: 'center' });
   el.focus();
-  setTimeout(() => el.classList.remove('need'), 2500);
 }
 
 function openCrop(canvas, mode, corners) {
@@ -486,10 +487,17 @@ async function saveSettings() {
     return true;
   }
   updateOcrMode();
+  if (check === 'wrong') {
+    $('ocr-mode').textContent = '앱 암호가 틀렸어요. 다시 넣어 주세요.';
+    $('ocr-mode').classList.add('need-msg');
+    $('s-passcode').classList.add('need');
+  }
   return false;
 }
 
 function updateOcrMode() {
+  $('ocr-mode').classList.remove('need-msg');
+  $('s-passcode').classList.remove('need');
   const server = !!window.OCR_SERVER_URL;
   const pass = !!localStorage.getItem('passcode');
   $('ocr-mode').textContent = server && pass
