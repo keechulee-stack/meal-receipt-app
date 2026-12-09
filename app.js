@@ -19,7 +19,46 @@ function show(screen) {
   document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === 'screen-' + screen));
   window.scrollTo(0, 0);
 }
-function busy(on, msg) { $('busy').hidden = !on; if (msg) $('busy-msg').textContent = msg; }
+function busy(on, msg) {
+  $('busy').hidden = !on;
+  if (msg) $('busy-msg').textContent = msg;
+  if (!on) stopEta();
+}
+
+// ---------- 인식 시간 예측: 실제로 걸린 시간을 폰에 기록해 최근 평균을 보여준다 ----------
+const ETA_DEFAULT = 10; // 기록이 없을 때 기본값(초)
+function etaSeconds() {
+  const t = JSON.parse(localStorage.getItem('ocrTimes') || '[]');
+  if (!t.length) return ETA_DEFAULT;
+  return Math.max(2, Math.round(t.reduce((a, b) => a + b, 0) / t.length));
+}
+function recordTime(sec) {
+  const t = JSON.parse(localStorage.getItem('ocrTimes') || '[]');
+  t.push(Math.round(sec * 10) / 10);
+  localStorage.setItem('ocrTimes', JSON.stringify(t.slice(-5)));
+}
+let etaTimer = null;
+function startEta() {
+  const est = etaSeconds();
+  const t0 = performance.now();
+  $('busy-eta').hidden = false;
+  const tick = () => {
+    const s = (performance.now() - t0) / 1000;
+    // 예상 시간까지 90%까지 차고, 넘으면 99%까지 천천히
+    const pct = s < est ? (s / est) * 90 : 90 + 9 * (1 - Math.exp(-(s - est) / est));
+    $('busy-bar').style.width = pct.toFixed(1) + '%';
+    $('busy-time').textContent = s < est
+      ? `보통 약 ${est}초 걸려요 · ${Math.floor(s)}초`
+      : `조금 더 걸리고 있어요 · ${Math.floor(s)}초`;
+  };
+  tick();
+  etaTimer = setInterval(tick, 250);
+  return () => { const s = (performance.now() - t0) / 1000; stopEta(); return s; };
+}
+function stopEta() {
+  clearInterval(etaTimer); etaTimer = null;
+  $('busy-eta').hidden = true;
+}
 let toastTimer;
 function toast(msg) {
   $('toast').textContent = msg;
@@ -125,8 +164,10 @@ async function multiPhoto(file) {
   let canvas;
   try {
     canvas = await MultiScan.loadForClaude(file);
-    busy(true, 'Claude가 영수증 찾는 중… (10초쯤)');
+    busy(true, 'Claude가 영수증 찾는 중…');
+    const done = startEta();
     const found = await MultiScan.detect(canvas);
+    recordTime(done());
     if (!found.length) {
       busy(false);
       toast('영수증을 찾지 못했어요. 직접 맞춰 주세요.');

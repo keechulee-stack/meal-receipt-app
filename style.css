@@ -180,3 +180,10 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .review-card .acts button { min-height: 40px; }
 .receipt-list .amount { text-align: right; }
 .receipt-list .real { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+
+/* 인식 대기: 예상 시간 + 경과 시간 막대 */
+.busy-eta { width: 220px; margin-top: 4px; text-align: center; }
+.busy-eta[hidden] { display: none; }
+.busy-eta .bar { height: 6px; background: rgba(255,253,248,.25); border-radius: 3px; overflow: hidden; }
+.busy-eta .bar i { display: block; height: 100%; width: 0; background: var(--paper); transition: width .25s linear; }
+.busy-eta p { margin: 8px 0 0; font-size: 13px; opacity: .85; }
