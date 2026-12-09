@@ -134,3 +134,16 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .field input.auto { background: #fff6d6; }
 
 #settings-save { margin-top: 4px; }
+/* 앱 암호 칸의 안내 문구: 길어서 두 줄로 감싸지는 placeholder */
+.ph-wrap { position: relative; display: block; }
+.ph { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); pointer-events: none;
+  color: #9a9184; font-size: 15px; line-height: 1.35; }
+.ph-wrap input:not(:placeholder-shown) + .ph { display: none; }
+.ph-wrap input { min-height: 52px; }
+.ph-wrap input { padding-right: 48px; }
+.ph { right: 48px; }
+.eye-btn { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 44px; height: 44px;
+  border: 0; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; }
+.eye-btn .eye-off { display: none; }
+.eye-btn[aria-pressed="true"] .eye-open { display: none; }
+.eye-btn[aria-pressed="true"] .eye-off { display: block; }

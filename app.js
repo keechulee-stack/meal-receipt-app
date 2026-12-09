@@ -225,6 +225,8 @@ async function openSettings() {
   const [y, m] = state.month.split('-');
   $('delete-month').textContent = `${y}년 ${Number(m)}월 기록 전체 삭제`;
   $('s-passcode').value = localStorage.getItem('passcode') || '';
+  $('s-passcode').type = 'password';
+  $('pass-toggle').setAttribute('aria-pressed', 'false');
   updateOcrMode();
   show('settings');
   const info = $('storage-info');
@@ -327,6 +329,12 @@ function init() {
   $('s-cap').oninput = (e) => formatAmountInput(e.target);
   $('delete-month').onclick = onDeleteMonth;
   $('settings-save').onclick = saveSettings;
+  $('pass-toggle').onclick = () => {
+    const showing = $('s-passcode').type === 'text';
+    $('s-passcode').type = showing ? 'password' : 'text';
+    $('pass-toggle').setAttribute('aria-pressed', String(!showing));
+    $('pass-toggle').setAttribute('aria-label', showing ? '암호 보기' : '암호 숨기기');
+  };
 
   // 브라우저가 공간이 부족할 때 임의로 지우지 않도록 요청
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
