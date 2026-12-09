@@ -10,7 +10,7 @@ API 키는 Cloudflare 비밀값에만 저장되고, 앱 코드나 휴대폰에�
 4. 만들어진 Worker → Settings → Variables and Secrets 에서 **Secret** 두 개 추가
    - `ANTHROPIC_API_KEY`: Claude API 키 (https://platform.claude.com 에서 발급)
    - `APP_PASSCODE`: 앱 설정에 넣을 암호 (동료에게 알려줄 값)
-5. Worker 주소(`https://babnote-ocr.<내이름>.workers.dev`)를 앱의 `config.js` 에 넣기
+5. Worker 주소(`https://meal-receipt-app.<내이름>.workers.dev`)를 앱의 `config.js` 에 넣기
 
 이후 main 브랜치에 올리면 Cloudflare가 자동으로 다시 배포합니다.
 

@@ -1,7 +1,16 @@
-name = "babnote-ocr"
+# Cloudflare 대시보드에 만들어진 Worker 이름과 같아야 자동 배포가 된다
+name = "meal-receipt-app"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+# https://meal-receipt-app.<계정이름>.workers.dev 주소 켜기
+workers_dev = true
+preview_urls = false
+
 [vars]
 ALLOWED_ORIGIN = "https://keechulee-stack.github.io"
+
+# 대시보드에서 직접 넣은 비밀값(ANTHROPIC_API_KEY, APP_PASSCODE)은 배포해도 지워지지 않는다
+[observability]
+enabled = true
