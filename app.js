@@ -334,9 +334,10 @@ let previewUrl;
 function openEdit(r, isNew = false) {
   state.editing = { ...r };
   if (previewUrl) URL.revokeObjectURL(previewUrl);
-  previewUrl = URL.createObjectURL(r.image);
-  $('edit-preview').src = previewUrl;
-  $('edit-size').textContent = `저장 크기 약 ${Math.round(r.image.size / 1024)}KB`;
+  previewUrl = r.image ? URL.createObjectURL(r.image) : '';
+  $('edit-preview').hidden = !r.image;
+  if (r.image) $('edit-preview').src = previewUrl;
+  $('edit-size').textContent = r.image ? `저장 크기 약 ${Math.round(r.image.size / 1024)}KB` : '사진은 정리해서 지웠어요. 날짜·상호·금액만 남아 있어요.';
   $('edit-title').textContent = isNew ? '새 영수증' : '영수증 수정';
   $('edit-delete').hidden = isNew;
   $('f-date').value = r.date || todayStr();
@@ -507,6 +508,23 @@ function updateOcrMode() {
     : '앱 암호를 넣어야 영수증을 찍을 수 있어요.';
 }
 
+// 이번 달 전까지의 영수증 사진만 지운다 (날짜·상호·금액은 남김)
+async function onDeleteOldPhotos() {
+  const now = new Date();
+  const thisMonth = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+  const n = await DB.countOldPhotos(thisMonth);
+  if (!n) return toast('지울 지난 사진이 없어요.');
+  if (!confirm(`지난달까지 영수증 사진 ${n}장을 지울까요?\n날짜·상호·금액 기록은 그대로 남아요. 사진은 되돌릴 수 없어요.`)) return;
+  busy(true, '사진 지우는 중…');
+  try {
+    const done = await DB.deleteOldPhotos(thisMonth);
+    toast(`사진 ${done}장을 지웠어요.`);
+  } finally {
+    busy(false);
+  }
+  openSettings();
+}
+
 async function onDeleteMonth() {
   const [y, m] = state.month.split('-');
   const label = `${y}년 ${Number(m)}월`;
@@ -557,6 +575,7 @@ function init() {
     e.target.classList.remove('auto');
   }));
   $('open-settings').onclick = openSettings;
+  $('delete-old-photos').onclick = onDeleteOldPhotos;
   $('settings-back').onclick = async () => {
     if (settingsChanged() && confirm('바뀐 설정을 저장할까요?') && !(await saveSettings())) return;
     show('list');

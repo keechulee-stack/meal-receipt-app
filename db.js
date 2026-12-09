@@ -40,6 +40,19 @@ const DB = (() => {
       const rows = await tx('readonly', (s) => s.index('date').getAll(range));
       return rows.sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
     },
+    // thisMonth('YYYY-MM') 이전 날짜의 영수증 중 사진이 있는 것
+    async listOldWithPhoto(thisMonth) {
+      const rows = await tx('readonly', (s) => s.index('date').getAll(IDBKeyRange.upperBound(thisMonth + '-01', true)));
+      return rows.filter((r) => r.image);
+    },
+    async countOldPhotos(thisMonth) {
+      return (await this.listOldWithPhoto(thisMonth)).length;
+    },
+    async deleteOldPhotos(thisMonth) {
+      const rows = await this.listOldWithPhoto(thisMonth);
+      await tx('readwrite', (s) => rows.forEach((r) => { r.image = null; r.photoDeleted = true; s.put(r); }));
+      return rows.length;
+    },
     async deleteMonth(month) {
       const rows = await this.listMonth(month);
       await tx('readwrite', (s) => rows.forEach((r) => s.delete(r.id)));

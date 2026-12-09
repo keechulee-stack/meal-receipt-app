@@ -206,3 +206,4 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .unit-wrap input { padding-right: 18px !important; text-align: right; }
 .unit-wrap .unit { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--muted); pointer-events: none; }
 .review-card .note .real { display: block; font-size: 11px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+.preview[hidden] { display: none; }
