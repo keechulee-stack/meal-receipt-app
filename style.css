@@ -166,5 +166,5 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .review-card .acts button { flex: 1; min-height: 36px; border: 1px solid var(--ink); background: transparent; border-radius: 4px; font-size: 13px; }
 .review-card .acts button.rm { border-color: var(--line); color: var(--muted); }
 .ghost-btn { width: 100%; margin-top: 12px; min-height: 48px; border: 2px dashed var(--line); background: transparent; border-radius: 4px; color: var(--muted); font-size: 14px; }
-/* 안내 문구는 화면 폭에 맞춰 한 줄로 (입력 글자 크기는 그대로 둬서 아이폰 확대 방지) */
-.ph { white-space: nowrap; overflow: hidden; text-overflow: clip; font-size: min(15px, calc((100vw - 80px) / 29)); }
+/* 안내 문구: 원래 15px에서 2px 줄임 (입력 글자 크기는 그대로 둬서 아이폰 확대 방지) */
+.ph { font-size: 13px; }
