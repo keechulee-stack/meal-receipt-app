@@ -187,3 +187,11 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .busy-eta .bar { height: 6px; background: rgba(255,253,248,.25); border-radius: 3px; overflow: hidden; }
 .busy-eta .bar i { display: block; height: 100%; width: 0; background: var(--paper); transition: width .25s linear; }
 .busy-eta p { margin: 8px 0 0; font-size: 13px; opacity: .85; }
+
+/* 홈: 달 표시 정가운데 + 크게, 달 넘기기 안내, 워터마크 */
+.home-head { display: grid; grid-template-columns: 1fr auto 1fr; padding-left: 16px; padding-right: 16px; }
+.home-head #open-settings { justify-self: end; }
+.month-nav { font-size: 20px; font-weight: 700; }
+.month-hint { margin: -4px 20px 10px; text-align: center; font-size: 13px; color: var(--muted); }
+.fab-row { flex-wrap: wrap; row-gap: 0; padding-bottom: calc(env(safe-area-inset-bottom) + 6px); }
+.watermark { flex-basis: 100%; margin: 8px 0 0; text-align: center; font-size: 11px; letter-spacing: .06em; color: var(--muted); opacity: .75; pointer-events: none; }
