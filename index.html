@@ -80,6 +80,7 @@
     <div class="edit-body">
       <img id="edit-preview" class="preview" alt="영수증">
       <p id="edit-size" class="hint"></p>
+      <p id="ocr-status" class="ocr-status" hidden></p>
       <label class="field">날짜
         <input id="f-date" type="date" required>
       </label>
@@ -109,6 +110,12 @@
       </label>
       <p class="hint">상한선을 넘는 영수증은 목록에서 빨간색으로 표시돼요. 비워두면 표시하지 않아요.</p>
 
+      <h2>자동 인식</h2>
+      <label class="field">앱 암호
+        <input id="s-passcode" type="password" autocomplete="off" placeholder="관리자에게 받은 암호">
+      </label>
+      <p id="ocr-mode" class="hint"></p>
+
       <h2>저장 공간</h2>
       <p id="storage-info" class="hint">계산 중…</p>
       <p class="hint">영수증 사진은 이 휴대폰 브라우저 안에만 저장돼요. 브라우저 데이터를 지우면 함께 지워지니, 정산을 마친 달은 아래 버튼으로 정리하세요.</p>
@@ -119,8 +126,10 @@
   <div id="busy" class="busy" hidden><div class="spinner"></div><p id="busy-msg">처리 중…</p></div>
   <div id="toast" class="toast" hidden></div>
 
+  <script src="config.js"></script>
   <script src="db.js"></script>
   <script src="scan.js"></script>
+  <script src="ocr.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

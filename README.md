@@ -12,6 +12,9 @@
 - `app.js` 화면 전환, 저장, 상한선 표시
 - `scan.js` 영수증 영역 자르기, 흑백 스캔 보정, 압축(장당 300KB 이하)
 - `db.js` 휴대폰 브라우저 저장소(IndexedDB)
+- `ocr.js` 영수증 글자 인식 (Claude 중계 서버 또는 Tesseract)
+- `config.js` 인식 서버 주소
+- `worker/` Claude API 키를 보관하는 Cloudflare Worker
 - `sw.js`, `manifest.webmanifest` 홈 화면 설치용
 
 ## 내 컴퓨터에서 실행
@@ -22,5 +25,5 @@ python3 -m http.server 8000
 
 ## 진행 상황
 - [x] 1단계: 촬영, 스캔 보정, 월별 목록, 상한선 표시, 지난 달 삭제
-- [ ] 2단계: 날짜·상호·금액 자동 인식
+- [x] 2단계: 날짜·상호·금액 자동 인식 (Claude API, 중계 서버는 `worker/`; 서버 설정 전에는 무료 Tesseract)
 - [ ] 3단계: 요약표/증빙 PDF 만들고 메일 보내기

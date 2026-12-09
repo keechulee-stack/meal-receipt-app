@@ -1,0 +1,4 @@
+_test/
+node_modules/
+worker/dist/
+.wrangler/

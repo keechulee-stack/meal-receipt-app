@@ -1,0 +1,121 @@
+// 밥값노트 영수증 인식 중계 서버 (Cloudflare Worker, 무료)
+// 앱이 보낸 영수증 사진을 Claude에 넘겨 날짜·상호·금액을 받아 돌려준다.
+// API 키는 여기(Cloudflare 비밀값)에만 있고, 앱 코드나 휴대폰에는 없다.
+//
+// 비밀값(Cloudflare에 등록):
+//   ANTHROPIC_API_KEY  내 Claude API 키
+//   APP_PASSCODE       앱 설정에 넣는 암호 (아무나 내 크레딧을 쓰지 못하게)
+// 일반 설정(wrangler.toml):
+//   ALLOWED_ORIGIN     앱 주소 (https://keechulee-stack.github.io)
+
+import Anthropic from "@anthropic-ai/sdk";
+import { z } from "zod";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+
+interface Env {
+  ANTHROPIC_API_KEY: string;
+  APP_PASSCODE: string;
+  ALLOWED_ORIGIN: string;
+}
+
+const Receipt = z.object({
+  date: z.string().describe("결제 날짜 YYYY-MM-DD. 못 찾으면 빈 문자열"),
+  store: z.string().describe("가게 이름(상호). 지점명 포함. 못 찾으면 빈 문자열"),
+  amount: z.number().int().describe("실제로 결제한 최종 금액(원). 못 찾으면 0"),
+});
+
+const PROMPT = `이 사진은 한국 식당·카페 영수증(또는 카드 매출전표)이야. 식대 정산에 쓸 세 가지만 뽑아줘.
+- date: 결제(거래) 날짜를 YYYY-MM-DD로. 연도가 두 자리면 20을 붙여.
+- store: 가게 이름. 사업자명보다 간판 이름을 우선하고, 지점명이 있으면 포함해. 주소·전화번호는 빼.
+- amount: 손님이 실제로 낸 최종 금액(받을금액/결제금액/합계). 부가세·공급가액·할인액·거스름돈은 아님.
+읽을 수 없는 칸은 빈 문자열이나 0으로 둬. 추측해서 지어내지 마.`;
+
+const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
+
+function cors(env: Env, origin: string | null): Record<string, string> {
+  const allowed = env.ALLOWED_ORIGIN.split(",").map((s) => s.trim());
+  return {
+    "Access-Control-Allow-Origin": origin && allowed.includes(origin) ? origin : allowed[0],
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, X-App-Passcode",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
+
+function json(body: unknown, status: number, headers: Record<string, string>): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...headers, "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const h = cors(env, request.headers.get("Origin"));
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
+    if (request.method !== "POST") return json({ error: "POST만 받아요." }, 405, h);
+
+    if (!env.APP_PASSCODE || request.headers.get("X-App-Passcode") !== env.APP_PASSCODE) {
+      return json({ error: "앱 암호가 맞지 않아요. 설정에서 확인해 주세요." }, 401, h);
+    }
+
+    const type = request.headers.get("Content-Type") || "";
+    if (!type.startsWith("image/jpeg")) return json({ error: "JPEG 사진만 받아요." }, 415, h);
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) {
+      return json({ error: "사진 크기가 너무 크거나 비었어요." }, 413, h);
+    }
+
+    // Uint8Array → base64
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    const data = btoa(bin);
+
+    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+    try {
+      const response = await client.beta.messages.create({
+        model: "claude-opus-5-5",
+        max_tokens: 2000,
+        // 안전 필터가 드물게 거절하면 서버가 다른 모델로 자동 재시도
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "low", format: zodOutputFormat(Receipt) },
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "image", source: { type: "base64", media_type: "image/jpeg", data } },
+              { type: "text", text: PROMPT },
+            ],
+          },
+        ],
+      });
+
+      if (response.stop_reason === "refusal") {
+        return json({ error: "이 사진은 인식하지 못했어요. 직접 입력해 주세요." }, 422, h);
+      }
+      const text = response.content
+        .map((b) => (b.type === "text" ? b.text : ""))
+        .join("");
+      const parsed = Receipt.safeParse(JSON.parse(text));
+      if (!parsed.success) {
+        return json({ error: "인식 결과를 읽지 못했어요. 직접 입력해 주세요." }, 502, h);
+      }
+      return json(parsed.data, 200, h);
+    } catch (err) {
+      if (err instanceof Anthropic.AuthenticationError) {
+        return json({ error: "서버의 Claude API 키가 잘못됐어요." }, 500, h);
+      } else if (err instanceof Anthropic.RateLimitError) {
+        return json({ error: "잠시 요청이 많아요. 조금 뒤 다시 시도해 주세요." }, 429, h);
+      } else if (err instanceof Anthropic.APIError) {
+        return json({ error: `Claude 서버 오류 (${err.status})` }, 502, h);
+      } else if (err instanceof SyntaxError) {
+        return json({ error: "인식 결과를 읽지 못했어요. 직접 입력해 주세요." }, 502, h);
+      }
+      return json({ error: "알 수 없는 오류가 났어요." }, 500, h);
+    }
+  },
+};

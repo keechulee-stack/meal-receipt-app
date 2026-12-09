@@ -1,0 +1,7 @@
+name = "babnote-ocr"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+ALLOWED_ORIGIN = "https://keechulee-stack.github.io"

@@ -119,3 +119,10 @@ button { font: inherit; cursor: pointer; color: inherit; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 4px; font-size: 14px; z-index: 30; }
 .toast[hidden] { display: none; }
+
+/* 자동 인식 상태 */
+.ocr-status { font-family: var(--mono); font-size: 13px; color: var(--muted); background: #efe8d8; padding: 8px 10px; margin: 4px 0 0; }
+.ocr-status[hidden] { display: none; }
+.ocr-status.done { background: #e4ecdf; color: #2e5b3c; }
+.ocr-status.fail { background: #f6e1da; color: var(--accent); }
+.field input.auto { background: #fff6d6; }
