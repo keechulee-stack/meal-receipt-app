@@ -519,6 +519,12 @@ function init() {
   $('prev-month').onclick = () => shiftMonth(-1);
   $('next-month').onclick = () => shiftMonth(1);
   enableSwipe($('screen-list'));
+  // 암호가 없으면 카메라·사진첩을 열기 전에 바로 암호 칸으로 보낸다
+  document.querySelectorAll('.fab').forEach((el) => el.addEventListener('click', (e) => {
+    if (ClaudeEngine.ready()) return;
+    e.preventDefault();
+    needPasscode('영수증을 찍으려면 앱 암호를 먼저 넣어 주세요.');
+  }));
   $('camera-input').onchange = onPhoto;
   $('gallery-input').onchange = onPhoto;
   $('crop-cancel').onclick = () => show(state.cropMode === 'single' ? 'list' : 'review');
