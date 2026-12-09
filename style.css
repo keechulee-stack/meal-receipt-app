@@ -203,5 +203,5 @@ button { font: inherit; cursor: pointer; color: inherit; }
 
 /* 금액 칸 뒤에 '원' 단위 */
 .unit-wrap { position: relative; display: block; }
-.unit-wrap input { padding-right: 24px !important; }
+.unit-wrap input { padding-right: 18px !important; text-align: right; }
 .unit-wrap .unit { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--muted); pointer-events: none; }
