@@ -629,7 +629,7 @@ function updateSendButton(count) {
   $('send-sub').textContent = !count ? '이 달에는 보낼 영수증이 없어요.'
     : !(p.email && p.manager) ? '설정에서 본인·담당자 메일을 넣어 주세요.'
     : sentTxt ? sentTxt + '다시 보낼 수 있어요'
-    : p.email && p.manager ? `${p.email} · 담당자(${p.manager})에게 함께 보내요`
+    : p.email && p.manager ? `본인(${p.email})과 담당자에게 함께 보내요`
       : '';
 }
 function fmtSent(iso) {
