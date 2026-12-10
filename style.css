@@ -261,3 +261,4 @@ body.no-scroll { overflow: hidden; }
 .sig-ov { touch-action: none; overscroll-behavior: none; }
 .fab-hint { flex-basis: 100%; margin: 0 0 8px; text-align: center; font-size: 12px; color: var(--muted); }
 .send-sub { margin-bottom: 170px; }
+.send-sub { white-space: pre-line; line-height: 1.6; }

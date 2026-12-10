@@ -698,12 +698,11 @@ function updateSendButton(count) {
   $('send-pdf').textContent = `${m}월 식대 PDF 메일 보내기`;
   $('send-pdf').disabled = !count;
   const sent = localStorage.getItem('sent:' + state.month);
-  const sentTxt = sent ? `${m}월 보냄 · ${fmtSent(sent)} · ` : '';
+  const who = `본인 ${p.email}\n담당자 ${p.manager}`;
   $('send-sub').textContent = !count ? '이 달에는 보낼 영수증이 없어요.'
     : !(p.email && p.manager) ? '설정에서 본인·담당자 메일을 넣어 주세요.'
-    : sentTxt ? sentTxt + '다시 보낼 수 있어요'
-    : p.email && p.manager ? `본인(${p.email})과 담당자에게 함께 보내요`
-      : '';
+    : sent ? `${who}\n${m}월 보냄 · ${fmtSent(sent)} (다시 보낼 수 있어요)`
+      : who;
 }
 function fmtSent(iso) {
   const d = new Date(iso);
@@ -744,7 +743,7 @@ async function onSendPdf() {
   const label = `${y}년 ${Number(m)}월`;
   const cap = getCap();
   const total = rows.reduce((a, r) => a + claimOf(r.amount, cap), 0);
-  if (!confirm(`${label} 식대 ${rows.length}건 (${won(total)})을\n${p.email}\n${p.manager}\n에게 보낼까요?`)) return;
+  if (!confirm(`${label} 식대 ${rows.length}건 (${won(total)})을 보낼까요?\n\n본인: ${p.email}\n담당자: ${p.manager}`)) return;
   try {
     busy(true, 'PDF 만드는 중…');
     await new Promise((r) => setTimeout(r, 30));
@@ -754,7 +753,7 @@ async function onSendPdf() {
     busy(false);
     localStorage.setItem('sent:' + state.month, new Date().toISOString());
     updateSendButton(rows.length);
-    showSent(true, '보냈어요', `${label} 식대 ${rows.length}건 (${won(total)})\n\n받는 사람\n${(res.to || [p.email, p.manager]).join('\n')}\n\n본인 메일함에도 같은 메일이 도착해요.`);
+    showSent(true, '보냈어요', `${label} 식대 ${rows.length}건 (${won(total)})\n\n받는 사람\n본인: ${p.email}\n담당자: ${p.manager}\n\n본인 메일함에도 같은 메일이 도착해요.`);
   } catch (err) {
     console.error(err);
     busy(false);
