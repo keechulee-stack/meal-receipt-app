@@ -207,3 +207,30 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .unit-wrap .unit { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--muted); pointer-events: none; }
 .review-card .note .real { display: block; font-size: 11px; font-weight: 400; color: var(--muted); margin-top: 2px; }
 .preview[hidden] { display: none; }
+
+/* PDF 메일 보내기 버튼 (영수증 종이 아래) */
+.paper-wrap { margin-bottom: 16px; }
+.send-btn { display: block; margin: 0 16px; width: calc(100% - 32px); min-height: 48px; border: 2px solid var(--ink); background: transparent; border-radius: 4px; font-size: 15px; font-weight: 700; color: var(--ink); }
+.send-btn:disabled { opacity: .4; }
+.send-sub { text-align: center; font-size: 12px; color: var(--muted); margin: 8px 16px 150px; word-break: break-all; }
+/* 서명 칸 */
+.sigbox { position: relative; height: 130px; margin-top: 6px; border: 1.5px dashed var(--line); border-radius: 4px; background: #fffdf8; }
+.sigbox canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.sig-base { position: absolute; left: 16px; right: 16px; bottom: 26px; border-bottom: 1px solid #ddd; pointer-events: none; }
+.sig-clear { position: absolute; right: 6px; top: 6px; font-size: 12px; border: 1px solid var(--line); background: #fffdf8; border-radius: 4px; padding: 4px 8px; color: var(--muted); }
+.field input.need, .sigbox canvas.need { outline: 2px solid var(--red, #b3402a); outline-offset: 2px; }
+.profile-need { color: var(--red, #b3402a); font-weight: 700; }
+
+/* 발송 결과 창 */
+.dlg { position: fixed; inset: 0; background: rgba(36,33,28,.5); display: flex; align-items: center; justify-content: center; z-index: 25; padding: 24px; }
+.dlg[hidden] { display: none; }
+.dlg-box { width: 100%; max-width: 360px; background: var(--paper); border-radius: 6px; padding: 22px 20px 16px; }
+.dlg-box h3 { margin: 0 0 10px; font-size: 19px; }
+.dlg-box h3::before { content: '✓ '; color: #2f7d4a; }
+.dlg.fail .dlg-box h3::before { content: '! '; color: var(--red, #b3402a); }
+.dlg-box p { margin: 0 0 18px; white-space: pre-line; font-size: 14px; line-height: 1.6; color: var(--ink); word-break: break-all; }
+.dlg-acts { display: flex; gap: 8px; }
+.dlg-acts button { flex: 1; min-height: 46px; border-radius: 4px; font-size: 15px; font-weight: 700; border: 2px solid var(--ink); }
+.dlg-main { background: var(--ink); color: var(--paper); }
+.dlg-sub { background: transparent; color: var(--ink); }
+.dlg-acts button[hidden] { display: none; }

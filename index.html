@@ -41,6 +41,8 @@
       </div>
       <div class="zigzag"></div>
     </div>
+    <button id="send-pdf" class="send-btn" type="button">12월 식대 PDF 메일 보내기</button>
+    <p id="send-sub" class="send-sub"></p>
 
     <div class="fab-row">
       <label class="fab">
@@ -128,6 +130,21 @@
       </label>
       <p class="hint">상한선을 넘는 영수증은 상한 금액만 청구 합계에 들어가고, 영수증 금액은 따로 남겨요. 비워두면 상한 없이 영수증 금액 그대로예요.</p>
 
+      <h2>제출 정보</h2>
+      <label class="field">성명 (양식 오른쪽 위에 들어가요)
+        <input id="s-name" type="text" autocomplete="name" placeholder="예: 홍길동">
+      </label>
+      <label class="field">본인 메일
+        <input id="s-email" type="email" inputmode="email" autocomplete="email" placeholder="예: me@gmail.com">
+      </label>
+      <label class="field">식대 담당자 메일
+        <input id="s-manager" type="email" inputmode="email" autocomplete="off" placeholder="예: manager@company.com">
+      </label>
+      <p class="hint">PDF는 본인과 담당자에게 함께 가요. 담당자가 바뀌면 여기서 고치면 돼요.</p>
+      <div class="field">서명 (손가락으로 그려 주세요. 기록 있는 줄마다 자동으로 들어가요)
+        <div class="sigbox"><canvas id="sig-canvas"></canvas><div class="sig-base"></div><button id="sig-clear" type="button" class="sig-clear">다시 그리기</button></div>
+      </div>
+
       <h2>자동 인식</h2>
       <label class="field">앱 암호
         <span class="ph-wrap">
@@ -150,6 +167,10 @@
     </div>
   </section>
 
+  <div id="sent-dlg" class="dlg" hidden><div class="dlg-box">
+    <h3 id="sent-title"></h3><p id="sent-body"></p>
+    <div class="dlg-acts"><button id="sent-retry" type="button" class="dlg-sub">다시 보내기</button><button id="sent-ok" type="button" class="dlg-main">확인</button></div>
+  </div></div>
   <div id="busy" class="busy" hidden><div class="spinner"></div><p id="busy-msg">처리 중…</p><div id="busy-eta" class="busy-eta" hidden><div class="bar"><i id="busy-bar"></i></div><p id="busy-time"></p></div></div>
   <div id="toast" class="toast" hidden></div>
 
@@ -158,6 +179,7 @@
   <script src="scan.js"></script>
   <script src="ocr.js"></script>
   <script src="multiscan.js"></script>
+  <script src="report.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

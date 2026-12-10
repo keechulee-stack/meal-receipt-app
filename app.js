@@ -99,6 +99,7 @@ async function renderList() {
   $('sum-count').textContent = `청구 합계 ${rows.length}건`;
   $('sum-total').textContent = won(total);
   $('empty-msg').hidden = rows.length > 0;
+  updateSendButton(rows.length);
 }
 
 async function shiftMonth(delta) {
@@ -438,10 +439,13 @@ async function openSettings() {
   const [y, m] = state.month.split('-');
   $('delete-month').textContent = `${y}년 ${Number(m)}월 기록 전체 삭제`;
   $('s-passcode').value = localStorage.getItem('passcode') || '';
+  const prof = getProfile();
+  $('s-name').value = prof.name; $('s-email').value = prof.email; $('s-manager').value = prof.manager;
   $('s-passcode').type = 'password';
   $('pass-toggle').setAttribute('aria-pressed', 'false');
   updateOcrMode();
   show('settings');
+  await SigPad.load(prof.signature);
   const info = $('storage-info');
   if (navigator.storage && navigator.storage.estimate) {
     const { usage = 0, quota = 0 } = await navigator.storage.estimate();
@@ -452,7 +456,10 @@ async function openSettings() {
 }
 
 function settingsChanged() {
+  const p = getProfile();
   return Number(onlyDigits($('s-cap').value)) !== getCap() ||
+    $('s-name').value.trim() !== p.name || $('s-email').value.trim() !== p.email ||
+    $('s-manager').value.trim() !== p.manager || SigPad.isDirty() ||
     $('s-passcode').value.trim() !== (localStorage.getItem('passcode') || '');
 }
 
@@ -472,7 +479,77 @@ async function checkPasscode(pass) {
   }
 }
 
+// ---------- 제출 정보 (성명·메일·서명) ----------
+const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+function getProfile() {
+  return {
+    name: localStorage.getItem('name') || '',
+    email: localStorage.getItem('email') || '',
+    manager: localStorage.getItem('manager') || '',
+    signature: localStorage.getItem('signature') || '',
+  };
+}
+
+// 손가락으로 그리는 서명 칸. 저장할 때 그린 부분만 잘라 투명 PNG로 보관한다.
+const SigPad = (() => {
+  let c, g, drawing = false, dirty = false, empty = true, last = null;
+  function init(canvas) {
+    c = canvas; g = c.getContext('2d');
+    c.addEventListener('pointerdown', (e) => { drawing = true; last = pos(e); c.setPointerCapture(e.pointerId); e.preventDefault(); });
+    c.addEventListener('pointermove', (e) => {
+      if (!drawing) return;
+      const p = pos(e);
+      g.beginPath(); g.moveTo(last.x, last.y); g.lineTo(p.x, p.y); g.stroke();
+      last = p; dirty = true; empty = false;
+    });
+    const end = () => { drawing = false; };
+    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+  }
+  function pos(e) { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * c.width / r.width, y: (e.clientY - r.top) * c.height / r.height }; }
+  function setup() {
+    const r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+    g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 3 * dpr; g.strokeStyle = '#1a3a8a';
+  }
+  async function load(dataUrl) {
+    setup(); dirty = false; empty = !dataUrl;
+    if (!dataUrl) return;
+    const img = new Image(); img.src = dataUrl;
+    await img.decode().catch(() => {});
+    const s = Math.min(c.width * 0.9 / img.width, c.height * 0.8 / img.height);
+    g.drawImage(img, (c.width - img.width * s) / 2, (c.height - img.height * s) / 2, img.width * s, img.height * s);
+  }
+  function clear() { g.clearRect(0, 0, c.width, c.height); dirty = true; empty = true; }
+  function exportPng() {
+    if (empty) return '';
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+      if (d[(y * c.width + x) * 4 + 3] > 10) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 <= x0) return '';
+    const pad = 6, w = x1 - x0 + pad * 2, h = y1 - y0 + pad * 2;
+    const out = document.createElement('canvas'); out.width = w; out.height = h;
+    out.getContext('2d').drawImage(c, x0 - pad, y0 - pad, w, h, 0, 0, w, h);
+    return out.toDataURL('image/png');
+  }
+  return { init, load, clear, exportPng, isDirty: () => dirty };
+})();
+
+function saveProfile() {
+  const set = (k, v) => (v ? localStorage.setItem(k, v) : localStorage.removeItem(k));
+  set('name', $('s-name').value.trim());
+  set('email', $('s-email').value.trim());
+  set('manager', $('s-manager').value.trim());
+  if (SigPad.isDirty()) set('signature', SigPad.exportPng());
+}
+
 async function saveSettings() {
+  for (const id of ['s-email', 's-manager']) {
+    const v = $(id).value.trim();
+    if (v && !EMAIL_RE.test(v)) { toast('메일 주소를 확인해 주세요.'); $(id).focus(); return false; }
+  }
+  saveProfile();
   setCap(Number(onlyDigits($('s-cap').value)));
   const pass = $('s-passcode').value.trim();
   busy(true, '저장하는 중…');
@@ -541,6 +618,78 @@ function formatAmountInput(el) {
   el.value = d ? Number(d).toLocaleString('ko-KR') : '';
 }
 
+// ---------- PDF 메일 보내기 ----------
+function updateSendButton(count) {
+  const m = Number(state.month.split('-')[1]);
+  const p = getProfile();
+  $('send-pdf').textContent = `${m}월 식대 PDF 메일 보내기`;
+  $('send-pdf').disabled = !count;
+  const sent = localStorage.getItem('sent:' + state.month);
+  const sentTxt = sent ? `${m}월 보냄 · ${fmtSent(sent)} · ` : '';
+  $('send-sub').textContent = !count ? '이 달에는 보낼 영수증이 없어요.'
+    : !(p.email && p.manager) ? '설정에서 본인·담당자 메일을 넣어 주세요.'
+    : sentTxt ? sentTxt + '다시 보낼 수 있어요'
+    : p.email && p.manager ? `${p.email} · 담당자(${p.manager})에게 함께 보내요`
+      : '';
+}
+function fmtSent(iso) {
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+// 발송 결과 창 (성공: 받는 주소, 실패: 이유 + 다시 보내기)
+function showSent(ok, title, body) {
+  $('sent-title').textContent = title;
+  $('sent-body').textContent = body;
+  $('sent-dlg').classList.toggle('fail', !ok);
+  $('sent-retry').hidden = ok;
+  $('sent-dlg').hidden = false;
+}
+
+// 빠진 제출 정보가 있으면 설정의 그 칸으로 보낸다 (문구는 칸 아래에 계속 남김)
+async function needProfile(id, msg) {
+  await openSettings();
+  const el = $(id);
+  el.classList.add('need');
+  const hint = document.createElement('p');
+  hint.className = 'hint need-msg profile-need'; hint.textContent = msg;
+  document.querySelectorAll('.profile-need').forEach((x) => x.remove());
+  (el.closest('.field') || el).after(hint);
+  el.scrollIntoView({ block: 'center' });
+  if (el.focus) el.focus();
+}
+
+async function onSendPdf() {
+  const p = getProfile();
+  if (!ClaudeEngine.ready()) return needPasscode('메일을 보내려면 앱 암호를 먼저 넣어 주세요.');
+  if (!p.name) return needProfile('s-name', '양식에 들어갈 성명을 넣어 주세요.');
+  if (!EMAIL_RE.test(p.email)) return needProfile('s-email', '본인 메일을 넣어 주세요.');
+  if (!EMAIL_RE.test(p.manager)) return needProfile('s-manager', '식대 담당자 메일을 넣어 주세요.');
+  if (!p.signature) return needProfile('sig-canvas', '서명을 그려 주세요.');
+  const rows = await DB.listMonth(state.month);
+  if (!rows.length) return toast('이 달에는 보낼 영수증이 없어요.');
+  const [y, m] = state.month.split('-');
+  const label = `${y}년 ${Number(m)}월`;
+  const cap = getCap();
+  const total = rows.reduce((a, r) => a + claimOf(r.amount, cap), 0);
+  if (!confirm(`${label} 식대 ${rows.length}건 (${won(total)})을\n${p.email}\n${p.manager}\n에게 보낼까요?`)) return;
+  try {
+    busy(true, 'PDF 만드는 중…');
+    await new Promise((r) => setTimeout(r, 30));
+    const pdf = await Report.build(state.month, rows, p, cap);
+    busy(true, '메일 보내는 중…');
+    const res = await Report.send({ pdf, to: [p.email, p.manager], name: p.name, monthLabel: label });
+    busy(false);
+    localStorage.setItem('sent:' + state.month, new Date().toISOString());
+    updateSendButton(rows.length);
+    showSent(true, '보냈어요', `${label} 식대 ${rows.length}건 (${won(total)})\n\n받는 사람\n${(res.to || [p.email, p.manager]).join('\n')}\n\n본인 메일함에도 같은 메일이 도착해요.`);
+  } catch (err) {
+    console.error(err);
+    busy(false);
+    if (err.status === 401) return needPasscode('앱 암호가 맞지 않아요. 다시 넣어 주세요.');
+    showSent(false, '보내지 못했어요', `${err.message || '알 수 없는 오류예요.'}\n\n아직 아무에게도 가지 않았어요. 잠시 뒤 다시 보내 주세요.`);
+  }
+}
+
 // ---------- 시작 ----------
 function init() {
   CropEditor.init($('crop-canvas'));
@@ -575,6 +724,17 @@ function init() {
     e.target.classList.remove('auto');
   }));
   $('open-settings').onclick = openSettings;
+  SigPad.init($('sig-canvas'));
+  $('sig-clear').onclick = () => SigPad.clear();
+  // 칸을 채우기 시작하면 빨간 안내는 지운다
+  ['s-name', 's-email', 's-manager', 'sig-canvas'].forEach((id) => $(id).addEventListener(id === 'sig-canvas' ? 'pointerdown' : 'input', () => {
+    $(id).classList.remove('need');
+    const h = ($(id).closest('.field') || $(id)).nextElementSibling;
+    if (h && h.classList.contains('profile-need')) h.remove();
+  }));
+  $('send-pdf').onclick = onSendPdf;
+  $('sent-ok').onclick = () => { $('sent-dlg').hidden = true; };
+  $('sent-retry').onclick = () => { $('sent-dlg').hidden = true; onSendPdf(); };
   $('delete-old-photos').onclick = onDeleteOldPhotos;
   $('settings-back').onclick = async () => {
     if (settingsChanged() && confirm('바뀐 설정을 저장할까요?') && !(await saveSettings())) return;
