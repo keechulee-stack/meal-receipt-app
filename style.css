@@ -262,3 +262,18 @@ body.no-scroll { overflow: hidden; }
 .fab-hint { flex-basis: 100%; margin: 0 0 8px; text-align: center; font-size: 12px; color: var(--muted); }
 .send-sub { margin-bottom: 170px; }
 .send-sub { white-space: pre-line; line-height: 1.6; }
+
+/* 홈 화면 추가 안내 */
+.inst{margin:0 16px 10px;background:var(--ink);color:var(--paper);border-radius:6px;padding:10px 10px 10px 14px;display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.4}
+.inst[hidden],.inst-sheet[hidden]{display:none}
+.inst img{width:34px;height:34px;border-radius:8px}.inst .t{flex:1}.inst .t b{display:block;font-size:14px}
+.inst .go{background:var(--paper);color:var(--ink);border:0;border-radius:4px;padding:8px 12px;font-weight:700;font-size:13px}
+.inst .x{background:none;border:0;color:var(--paper);font-size:18px;opacity:.7;padding:4px 6px}
+.inst-sheet{position:fixed;inset:0;background:rgba(36,33,28,.5);z-index:60;display:flex;align-items:flex-end}
+.inst-sheet .box{width:100%;background:var(--paper);border-radius:14px 14px 0 0;padding:20px 18px calc(26px + env(safe-area-inset-bottom))}
+.inst-sheet h3{margin:0 0 4px;font-size:18px}.inst-sheet .sub{margin:0 0 14px;font-size:13px;color:var(--muted)}
+.inst-sheet .step{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px dashed var(--line)}
+.inst-sheet .step .n{width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none}
+.inst-sheet .step .ico{width:44px;height:44px;border:1.5px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none;background:#fff}
+.inst-sheet .step p{margin:0;font-size:14px;line-height:1.5}.inst-sheet .step p small{color:var(--muted)}
+.inst-sheet .ok{width:100%;min-height:48px;margin-top:14px;border:0;border-radius:4px;background:var(--ink);color:var(--paper);font-weight:700;font-size:15px}

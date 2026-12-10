@@ -832,3 +832,32 @@ function init() {
   renderList();
 }
 init();
+
+// 홈 화면 추가 안내: 아이폰은 안내 시트, 안드로이드는 설치 창 바로 띄움
+(function () {
+  const banner = document.getElementById('inst');
+  const sheet = document.getElementById('inst-sheet');
+if (!banner || !sheet) return;
+  const standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  if (standalone || localStorage.getItem('installDismissed')) return;
+  const ua = navigator.userAgent;
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  let deferred = null;
+  const hide = () => { banner.hidden = true; };
+if (isIOS) banner.hidden = false;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; banner.hidden = false; });
+  window.addEventListener('appinstalled', () => { hide(); localStorage.setItem('installDismissed', '1'); });
+  document.getElementById('inst-go').addEventListener('click', async () => {
+    if (deferred) {
+      deferred.prompt();
+      const r = await deferred.userChoice.catch(() => null);
+      deferred = null;
+      if (r && r.outcome === 'accepted') { hide(); localStorage.setItem('installDismissed', '1'); }
+    } else {
+      sheet.hidden = false;
+    }
+  });
+  document.getElementById('inst-x').addEventListener('click', () => { hide(); localStorage.setItem('installDismissed', '1'); });
+  document.getElementById('inst-ok').addEventListener('click', () => { sheet.hidden = true; });
+  sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.hidden = true; });
+})();
