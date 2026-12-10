@@ -76,12 +76,14 @@ const Receipt = z.object({
   date: z.string().describe("결제 날짜 YYYY-MM-DD. 못 찾으면 빈 문자열"),
   store: z.string().describe("가게 이름(상호). 지점명 포함. 못 찾으면 빈 문자열"),
   amount: z.number().int().describe("실제로 결제한 최종 금액(원). 못 찾으면 0"),
+  time: z.string().describe("결제 시각 HH:MM (24시간). 못 찾으면 빈 문자열"),
 });
 
-const PROMPT = `이 사진은 한국 식당·카페 영수증(또는 카드 매출전표)이야. 식대 정산에 쓸 세 가지만 뽑아줘.
+const PROMPT = `이 사진은 한국 식당·카페 영수증(또는 카드 매출전표)이야. 식대 정산에 쓸 항목만 뽑아줘.
 - date: 결제(거래) 날짜를 YYYY-MM-DD로. 연도가 두 자리면 20을 붙여.
 - store: 가게 이름. 사업자명보다 간판 이름을 우선하고, 지점명이 있으면 포함해. 주소·전화번호는 빼.
 - amount: 손님이 실제로 낸 최종 금액(받을금액/결제금액/합계). 부가세·공급가액·할인액·거스름돈은 아님.
+- time: 결제(거래) 시각을 24시간제 HH:MM으로. 같은 영수증을 두 번 찍었는지 가려내는 데 쓴다.
 읽을 수 없는 칸은 빈 문자열이나 0으로 둬. 추측해서 지어내지 마.`;
 
 // 여러 장 모드: 사진 한 장에 영수증이 여러 장 있을 때
@@ -93,6 +95,7 @@ const MultiResult = z.object({
       date: z.string().describe("결제 날짜 YYYY-MM-DD. 못 찾으면 빈 문자열"),
       store: z.string().describe("가게 이름(상호). 못 찾으면 빈 문자열"),
       amount: z.number().int().describe("실제로 결제한 최종 금액(원). 못 찾으면 0"),
+      time: z.string().describe("결제 시각 HH:MM (24시간). 못 찾으면 빈 문자열"),
     }),
   ),
 });
@@ -104,6 +107,7 @@ function multiPrompt(w: number, h: number): string {
 - date: 결제(거래) 날짜를 YYYY-MM-DD로. 연도가 두 자리면 20을 붙여.
 - store: 가게 이름. 간판 이름 우선, 지점명 포함, 주소·전화번호 제외.
 - amount: 손님이 실제로 낸 최종 금액(받을금액/결제금액/합계). 부가세·공급가액·할인액·거스름돈은 아님.
+- time: 결제(거래) 시각을 24시간제 HH:MM으로. 같은 영수증을 두 번 찍었는지 가려내는 데 쓴다.
 읽을 수 없는 칸은 빈 문자열이나 0으로. 지어내지 마. 영수증이 아닌 종이(메모, 명함 등)는 넣지 마.`;
 }
 

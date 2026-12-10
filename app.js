@@ -161,6 +161,29 @@ function openCrop(canvas, mode, corners) {
   requestAnimationFrame(() => CropEditor.start(canvas, corners));
 }
 
+// ---------- 중복 영수증 걸러내기 ----------
+// 날짜·금액이 같고 상호가 같으면(띄어쓰기·기호 무시, 한쪽이 다른 쪽을 포함해도) 같은 영수증으로 본다.
+// 결제 시각을 둘 다 읽었는데 다르면 다른 영수증 (같은 가게 점심·저녁).
+const normStore = (s) => (s || '').toLowerCase().replace(/[\s()\[\]\-_.·,]/g, '');
+function sameReceipt(a, b) {
+  if (!a.date || a.date !== b.date || !a.amount || Number(a.amount) !== Number(b.amount)) return false;
+  const x = normStore(a.store), y = normStore(b.store);
+  if (x && y && !(x === y || x.includes(y) || y.includes(x))) return false;
+  if (a.time && b.time && a.time !== b.time) return false;
+  return true;
+}
+// items 중 이미 저장된 기록이나 앞쪽 항목과 같은 것을 빼고 [남은 것, 뺀 개수]를 돌려준다
+async function dropDuplicates(items, ignoreId) {
+  const months = [...new Set(items.map((it) => (it.date || '').slice(0, 7)).filter(Boolean))];
+  const saved = (await Promise.all(months.map((m) => DB.listMonth(m)))).flat().filter((r) => r.id !== ignoreId);
+  const keep = [];
+  for (const it of items) {
+    if (saved.some((r) => sameReceipt(it, r)) || keep.some((k) => sameReceipt(it, k))) continue;
+    keep.push(it);
+  }
+  return [keep, items.length - keep.length];
+}
+
 // 사진 한 장 → Claude가 영수증들을 찾고 읽음 → 휴대폰이 모서리 다듬기 + 스캔 보정 → 확인 화면
 async function multiPhoto(file) {
   busy(true, '사진 준비 중…');
@@ -184,8 +207,15 @@ async function multiPhoto(file) {
       const refined = MultiScan.refine(gray, r.corners);
       const corners = refined || r.corners;
       const image = await Scan.process(canvas, corners);
-      items.push({ image, corners, refined: !!refined, date: r.date, store: r.store, amount: r.amount });
+      items.push({ image, corners, refined: !!refined, date: r.date, store: r.store, amount: r.amount, time: r.time });
     }
+    const [unique, dup] = await dropDuplicates(items);
+    if (!unique.length) {
+      busy(false);
+      return toast(dup > 1 ? `${dup}장 모두 이미 저장된 영수증이라 뺐어요.` : '이미 저장된 영수증이라 뺐어요.');
+    }
+    items.splice(0, items.length, ...unique);
+    if (dup) setTimeout(() => toast(`이미 있는 영수증 ${dup}장은 뺐어요.`), 300);
     state.review = { src: canvas, items };
     renderReview();
     show('review');
@@ -220,7 +250,7 @@ async function onCropDone() {
       show('review');
       try {
         const { fields } = await OCR.read(image);
-        Object.assign(it, { date: fields.date, store: fields.store, amount: fields.amount });
+        Object.assign(it, { date: fields.date, store: fields.store, amount: fields.amount, time: fields.time || '' });
       } catch (err) {
         console.error(err);
       }
@@ -301,6 +331,9 @@ async function onReviewSave() {
   const items = state.review.items;
   const missing = items.findIndex((it) => !it.date || !it.amount);
   if (missing >= 0) return toast(`${missing + 1}번 영수증의 날짜와 금액을 넣어 주세요.`);
+  const [unique, dup] = await dropDuplicates(items);
+  if (!unique.length) return toast('모두 이미 저장된 영수증이에요.');
+  items.splice(0, items.length, ...unique);
   busy(true, '저장하는 중…');
   try {
     const now = Date.now();
@@ -312,6 +345,7 @@ async function onReviewSave() {
         date: it.date,
         store: (it.store || '').trim(),
         amount: it.amount,
+        time: it.time || '',
       });
     }
     // 가장 많이 들어간 달로 이동
@@ -321,7 +355,7 @@ async function onReviewSave() {
     state.review = null;
     show('list');
     await renderList();
-    toast(`${n}장 저장했어요.`);
+    toast(dup ? `${n}장 저장했어요. (이미 있는 ${dup}장은 뺐어요)` : `${n}장 저장했어요.`);
   } catch (err) {
     console.error(err);
     toast('저장하지 못했어요. 저장 공간을 확인해 주세요.');
@@ -377,6 +411,7 @@ async function runOcr(image) {
     fill('f-date', fields.date, '날짜');
     fill('f-store', fields.store, '상호');
     fill('f-amount', fields.amount ? fields.amount.toLocaleString('ko-KR') : '', '금액');
+    if (fields.time) state.editing.time = fields.time;
     updateOverWarn();
     if (filled.length) ocrStatus(`자동으로 채운 칸: ${filled.join('·')}. 노란 칸이 맞는지 확인해 주세요.`, 'done');
     else ocrStatus('글자를 제대로 못 읽었어요. 직접 입력해 주세요.', 'fail');
@@ -401,12 +436,16 @@ async function onSave() {
   if (!date) return toast('날짜를 입력해 주세요.');
   if (!amount) return toast('금액을 입력해 주세요.');
   const r = state.editing;
+  const store = $('f-store').value.trim();
+  const [, dup] = await dropDuplicates([{ date, amount, store, time: r.time || '' }], r.id);
+  if (dup) return toast('같은 날짜·상호·금액의 영수증이 이미 있어요.');
   const record = {
+    ...r,
     id: r.id || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()),
     createdAt: r.createdAt || Date.now(),
     image: r.image,
     date,
-    store: $('f-store').value.trim(),
+    store,
     amount,
   };
   try {

@@ -71,6 +71,7 @@ const MultiScan = (() => {
         date: r.date || '',
         store: r.store || '',
         amount: Number(r.amount) || 0,
+        time: /^\d{1,2}:\d{2}$/.test(r.time || '') ? r.time.padStart(5, '0') : '',
       }))
       .filter((r) => quadArea(r.corners) > W * H * 0.005);
   }

@@ -136,7 +136,7 @@ const ClaudeEngine = (() => {
       if (!res.ok) throw Object.assign(new Error(body.error || `인식 서버 오류 (${res.status})`), { status: res.status });
       return {
         text: '',
-        fields: { date: body.date || '', store: body.store || '', amount: Number(body.amount) || 0 },
+        fields: { date: body.date || '', store: body.store || '', amount: Number(body.amount) || 0, time: /^\d{1,2}:\d{2}$/.test(body.time || '') ? body.time.padStart(5, '0') : '' },
       };
     },
   };
