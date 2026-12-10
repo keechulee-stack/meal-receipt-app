@@ -505,6 +505,11 @@ const SigPad = (() => {
     const end = () => { cur = null; };
     c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
     window.addEventListener('resize', () => { if (!$('sig-ov').hidden) requestAnimationFrame(fit); });
+    // iOS: 손가락을 대고 있으면 글자 선택·메뉴가 뜨는 것을 막는다
+    const ov = $('sig-ov');
+    c.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+    c.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+    ['selectstart', 'contextmenu', 'gesturestart'].forEach((t) => ov.addEventListener(t, (e) => e.preventDefault()));
   }
   // 첫 획을 그린 때의 크기(base)를 기준 좌표로 쓴다
   function scale() {
@@ -536,9 +541,10 @@ const SigPad = (() => {
   function open() {
     strokes = []; base = null; cur = null;
     $('sig-ov').hidden = false; document.body.classList.add('no-scroll');
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // 키보드 내리기
     requestAnimationFrame(fit);
   }
-  function close() { $('sig-ov').hidden = true; document.body.classList.remove('no-scroll'); }
+  function close() { $('sig-ov').hidden = true; document.body.classList.remove('no-scroll'); window.getSelection && window.getSelection().removeAllRanges(); }
   function clear() { strokes = []; base = null; redraw(); }
   // 그린 부분만 잘라 투명 PNG로
   function exportPng() {

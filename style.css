@@ -256,3 +256,6 @@ button { font: inherit; cursor: pointer; color: inherit; }
   .sig-acts button { flex: 0 0 auto; }
 }
 body.no-scroll { overflow: hidden; }
+/* 서명 중 글자 선택·길게 누르기 메뉴·돋보기 막기 (iOS) */
+.sig-ov, .sig-ov * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.sig-ov { touch-action: none; overscroll-behavior: none; }
