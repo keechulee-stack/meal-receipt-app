@@ -445,7 +445,7 @@ async function openSettings() {
   $('pass-toggle').setAttribute('aria-pressed', 'false');
   updateOcrMode();
   show('settings');
-  await SigPad.load(prof.signature);
+  SigPad.load(prof.signature);
   const info = $('storage-info');
   if (navigator.storage && navigator.storage.estimate) {
     const { usage = 0, quota = 0 } = await navigator.storage.estimate();
@@ -490,50 +490,78 @@ function getProfile() {
   };
 }
 
-// 손가락으로 그리는 서명 칸. 저장할 때 그린 부분만 잘라 투명 PNG로 보관한다.
+// 서명: 설정의 작은 칸을 누르면 전체 화면 서명판이 뜬다 (세로/가로 방향에 맞춰 자동 배치).
+// 획을 점 목록으로 기억해 두었다가, 화면이 돌아가면 새 크기에 맞춰 다시 그린다.
 const SigPad = (() => {
-  let c, g, drawing = false, dirty = false, empty = true, last = null;
+  let c, g, strokes = [], cur = null, base = null, pending; // pending: undefined=안 바꿈, ''=지움, dataURL=새 서명
   function init(canvas) {
     c = canvas; g = c.getContext('2d');
-    c.addEventListener('pointerdown', (e) => { drawing = true; last = pos(e); c.setPointerCapture(e.pointerId); e.preventDefault(); });
-    c.addEventListener('pointermove', (e) => {
-      if (!drawing) return;
-      const p = pos(e);
-      g.beginPath(); g.moveTo(last.x, last.y); g.lineTo(p.x, p.y); g.stroke();
-      last = p; dirty = true; empty = false;
+    c.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); c.setPointerCapture(e.pointerId);
+      if (!base) base = { w: c.clientWidth, h: c.clientHeight };
+      cur = [toBase(e)]; strokes.push(cur); redraw();
     });
-    const end = () => { drawing = false; };
+    c.addEventListener('pointermove', (e) => { if (!cur) return; cur.push(toBase(e)); redraw(); });
+    const end = () => { cur = null; };
     c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+    window.addEventListener('resize', () => { if (!$('sig-ov').hidden) requestAnimationFrame(fit); });
   }
-  function pos(e) { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * c.width / r.width, y: (e.clientY - r.top) * c.height / r.height }; }
-  function setup() {
-    const r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-    c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
-    g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 3 * dpr; g.strokeStyle = '#1a3a8a';
+  // 첫 획을 그린 때의 크기(base)를 기준 좌표로 쓴다
+  function scale() {
+    if (!base) return { s: 1, ox: 0, oy: 0 };
+    const s = Math.min(c.clientWidth / base.w, c.clientHeight / base.h);
+    return { s, ox: (c.clientWidth - base.w * s) / 2, oy: (c.clientHeight - base.h * s) / 2 };
   }
-  async function load(dataUrl) {
-    setup(); dirty = false; empty = !dataUrl;
-    if (!dataUrl) return;
-    const img = new Image(); img.src = dataUrl;
-    await img.decode().catch(() => {});
-    const s = Math.min(c.width * 0.9 / img.width, c.height * 0.8 / img.height);
-    g.drawImage(img, (c.width - img.width * s) / 2, (c.height - img.height * s) / 2, img.width * s, img.height * s);
+  function toBase(e) {
+    const r = c.getBoundingClientRect(), { s, ox, oy } = scale();
+    return [(e.clientX - r.left - ox) / s, (e.clientY - r.top - oy) / s];
   }
-  function clear() { g.clearRect(0, 0, c.width, c.height); dirty = true; empty = true; }
+  function fit() {
+    const dpr = window.devicePixelRatio || 1;
+    c.width = Math.round(c.clientWidth * dpr); c.height = Math.round(c.clientHeight * dpr);
+    redraw();
+  }
+  function redraw() {
+    const dpr = window.devicePixelRatio || 1, { s, ox, oy } = scale();
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, c.clientWidth, c.clientHeight);
+    g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#1a3a8a'; g.lineWidth = 4 * Math.max(s, 0.6);
+    for (const st of strokes) {
+      g.beginPath();
+      st.forEach(([x, y], i) => (i ? g.lineTo(ox + x * s, oy + y * s) : g.moveTo(ox + x * s, oy + y * s)));
+      if (st.length === 1) g.lineTo(ox + st[0][0] * s + 0.1, oy + st[0][1] * s);
+      g.stroke();
+    }
+  }
+  function open() {
+    strokes = []; base = null; cur = null;
+    $('sig-ov').hidden = false; document.body.classList.add('no-scroll');
+    requestAnimationFrame(fit);
+  }
+  function close() { $('sig-ov').hidden = true; document.body.classList.remove('no-scroll'); }
+  function clear() { strokes = []; base = null; redraw(); }
+  // 그린 부분만 잘라 투명 PNG로
   function exportPng() {
-    if (empty) return '';
+    if (!strokes.length) return '';
     const d = g.getImageData(0, 0, c.width, c.height).data;
     let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
-    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) {
       if (d[(y * c.width + x) * 4 + 3] > 10) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     }
     if (x1 <= x0) return '';
-    const pad = 6, w = x1 - x0 + pad * 2, h = y1 - y0 + pad * 2;
-    const out = document.createElement('canvas'); out.width = w; out.height = h;
-    out.getContext('2d').drawImage(c, x0 - pad, y0 - pad, w, h, 0, 0, w, h);
+    const pad = 8, w = x1 - x0 + pad * 2, h = y1 - y0 + pad * 2;
+    const k = Math.min(1, 600 / w); // 너무 크면 줄여서 저장
+    const out = document.createElement('canvas'); out.width = Math.round(w * k); out.height = Math.round(h * k);
+    out.getContext('2d').drawImage(c, x0 - pad, y0 - pad, w, h, 0, 0, out.width, out.height);
     return out.toDataURL('image/png');
   }
-  return { init, load, clear, exportPng, isDirty: () => dirty };
+  function done() { pending = exportPng(); showPreview(pending); close(); }
+  function showPreview(dataUrl) {
+    $('sig-preview').hidden = !dataUrl; $('sig-empty').hidden = !!dataUrl;
+    if (dataUrl) $('sig-preview').src = dataUrl;
+  }
+  function load(dataUrl) { pending = undefined; showPreview(dataUrl); }
+  return { init, open, close, clear, done, load, pending: () => pending, isDirty: () => pending !== undefined };
 })();
 
 function saveProfile() {
@@ -541,7 +569,7 @@ function saveProfile() {
   set('name', $('s-name').value.trim());
   set('email', $('s-email').value.trim());
   set('manager', $('s-manager').value.trim());
-  if (SigPad.isDirty()) set('signature', SigPad.exportPng());
+  if (SigPad.isDirty()) set('signature', SigPad.pending());
 }
 
 async function saveSettings() {
@@ -664,7 +692,7 @@ async function onSendPdf() {
   if (!p.name) return needProfile('s-name', '양식에 들어갈 성명을 넣어 주세요.');
   if (!EMAIL_RE.test(p.email)) return needProfile('s-email', '본인 메일을 넣어 주세요.');
   if (!EMAIL_RE.test(p.manager)) return needProfile('s-manager', '식대 담당자 메일을 넣어 주세요.');
-  if (!p.signature) return needProfile('sig-canvas', '서명을 그려 주세요.');
+  if (!p.signature) return needProfile('sig-open', '서명을 그려 주세요.');
   const rows = await DB.listMonth(state.month);
   if (!rows.length) return toast('이 달에는 보낼 영수증이 없어요.');
   const [y, m] = state.month.split('-');
@@ -725,9 +753,12 @@ function init() {
   }));
   $('open-settings').onclick = openSettings;
   SigPad.init($('sig-canvas'));
+  $('sig-open').onclick = () => SigPad.open();
   $('sig-clear').onclick = () => SigPad.clear();
+  $('sig-cancel').onclick = () => SigPad.close();
+  $('sig-done').onclick = () => SigPad.done();
   // 칸을 채우기 시작하면 빨간 안내는 지운다
-  ['s-name', 's-email', 's-manager', 'sig-canvas'].forEach((id) => $(id).addEventListener(id === 'sig-canvas' ? 'pointerdown' : 'input', () => {
+  ['s-name', 's-email', 's-manager', 'sig-open'].forEach((id) => $(id).addEventListener(id === 'sig-open' ? 'click' : 'input', () => {
     $(id).classList.remove('need');
     const h = ($(id).closest('.field') || $(id)).nextElementSibling;
     if (h && h.classList.contains('profile-need')) h.remove();

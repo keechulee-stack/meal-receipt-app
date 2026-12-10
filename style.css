@@ -213,12 +213,7 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .send-btn { display: block; margin: 0 16px; width: calc(100% - 32px); min-height: 48px; border: 2px solid var(--ink); background: transparent; border-radius: 4px; font-size: 15px; font-weight: 700; color: var(--ink); }
 .send-btn:disabled { opacity: .4; }
 .send-sub { text-align: center; font-size: 12px; color: var(--muted); margin: 8px 16px 150px; word-break: break-all; }
-/* 서명 칸 */
-.sigbox { position: relative; height: 130px; margin-top: 6px; border: 1.5px dashed var(--line); border-radius: 4px; background: #fffdf8; }
-.sigbox canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
-.sig-base { position: absolute; left: 16px; right: 16px; bottom: 26px; border-bottom: 1px solid #ddd; pointer-events: none; }
-.sig-clear { position: absolute; right: 6px; top: 6px; font-size: 12px; border: 1px solid var(--line); background: #fffdf8; border-radius: 4px; padding: 4px 8px; color: var(--muted); }
-.field input.need, .sigbox canvas.need { outline: 2px solid var(--red, #b3402a); outline-offset: 2px; }
+.field input.need, .sigbox.need { outline: 2px solid var(--red, #b3402a); outline-offset: 2px; }
 .profile-need { color: var(--red, #b3402a); font-weight: 700; }
 
 /* 발송 결과 창 */
@@ -234,3 +229,30 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .dlg-main { background: var(--ink); color: var(--paper); }
 .dlg-sub { background: transparent; color: var(--ink); }
 .dlg-acts button[hidden] { display: none; }
+
+/* 서명: 설정의 작은 칸 (누르면 크게) */
+.sigbox { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 110px; margin-top: 6px; border: 1.5px dashed var(--line); border-radius: 4px; background: #fffdf8; padding: 8px; }
+.sigbox img { max-width: 80%; max-height: 100%; object-fit: contain; }
+.sigbox img[hidden], .sig-empty[hidden] { display: none; }
+.sig-empty { color: var(--muted); font-size: 15px; }
+.sig-edit { position: absolute; right: 6px; top: 6px; font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 3px 8px; color: var(--muted); background: #fffdf8; }
+/* 전체 화면 서명판: 세로는 위아래, 가로는 왼쪽 판 + 오른쪽 버튼 */
+.sig-ov { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 14px) calc(env(safe-area-inset-left) + 14px); }
+.sig-ov[hidden] { display: none; }
+.sig-head { text-align: center; }
+.sig-head h3 { margin: 4px 0; font-size: 18px; }
+.sig-head p { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+.sig-pad { position: relative; flex: 1; min-height: 0; border: 2px dashed var(--line); border-radius: 6px; background: #fffdf8; }
+.sig-pad canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.sig-base { position: absolute; left: 24px; right: 24px; bottom: 28%; border-bottom: 1.5px solid #ddd; pointer-events: none; }
+.sig-x { position: absolute; left: 24px; bottom: calc(28% + 6px); color: #bbb; font-size: 22px; pointer-events: none; }
+.sig-acts { display: flex; gap: 8px; margin-top: 12px; }
+.sig-acts button { flex: 1; min-height: 50px; border-radius: 4px; font-size: 16px; font-weight: 700; border: 2px solid var(--ink); background: transparent; color: var(--ink); }
+.sig-acts .ok { background: var(--ink); color: var(--paper); }
+@media (orientation: landscape) and (max-height: 600px) {
+  .sig-ov { flex-direction: row; gap: 12px; }
+  .sig-head { display: none; }
+  .sig-acts { flex-direction: column-reverse; justify-content: center; width: 120px; margin-top: 0; }
+  .sig-acts button { flex: 0 0 auto; }
+}
+body.no-scroll { overflow: hidden; }
