@@ -52,7 +52,9 @@ const Report = (() => {
       g.textAlign = 'right'; g.fillText(won(r.claim), cols[4] - 12, cy);
       if (signature) {
         const sh = rowH - 8, sw = Math.min(cols[5] - cols[4] - 16, sh * signature.width / signature.height);
+        g.filter = 'brightness(0)'; // 서명은 검정으로
         g.drawImage(signature, (cols[4] + cols[5] - sw) / 2, y + 4, sw, sh);
+        g.filter = 'none';
       }
     }
     // 소계
@@ -83,7 +85,7 @@ const Report = (() => {
       font(g, 20); g.textAlign = 'left';
       g.fillText(fitText(g, `${it.no}. ${it.date.slice(5)} ${it.store || ''}`, cw * 0.55), x + 14, y + 26);
       g.textAlign = 'right';
-      if (it.amount > it.claim) { g.fillStyle = '#b3402a'; g.fillText(`${won(it.claim)}원 (영수증 ${won(it.amount)}원)`, x + cw - 14, y + 26); g.fillStyle = '#000'; }
+      if (it.amount > it.claim) { g.fillText(`${won(it.claim)}원 (영수증 ${won(it.amount)}원)`, x + cw - 14, y + 26); }
       else g.fillText(`${won(it.claim)}원`, x + cw - 14, y + 26);
       const bx = x + 12, by = y + 50, bw = cw - 24, bh = ch - 62;
       try {
@@ -99,10 +101,22 @@ const Report = (() => {
     return c;
   }
 
+  // 출력물은 전부 흑백으로
+  function toGray(c) {
+    const g = c.getContext('2d'), img = g.getImageData(0, 0, c.width, c.height), d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const v = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      d[i] = d[i + 1] = d[i + 2] = v;
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
+
   // JPEG 쪽들로 PDF 만들기 (외부 라이브러리 없이)
   async function toPdf(canvases) {
     const jpgs = [];
     for (const c of canvases) {
+      toGray(c);
       const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
       jpgs.push(new Uint8Array(await blob.arrayBuffer()));
     }

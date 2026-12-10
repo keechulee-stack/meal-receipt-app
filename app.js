@@ -569,7 +569,7 @@ const SigPad = (() => {
     const dpr = window.devicePixelRatio || 1, { s, ox, oy } = scale();
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, c.clientWidth, c.clientHeight);
-    g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#1a3a8a'; g.lineWidth = 4 * Math.max(s, 0.6);
+    g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#111'; g.lineWidth = 4 * Math.max(s, 0.6);
     for (const st of strokes) {
       g.beginPath();
       st.forEach(([x, y], i) => (i ? g.lineTo(ox + x * s, oy + y * s) : g.moveTo(ox + x * s, oy + y * s)));
