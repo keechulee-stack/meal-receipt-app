@@ -698,9 +698,9 @@ function updateSendButton(count) {
   $('send-pdf').textContent = `${m}월 식대 PDF 메일 보내기`;
   $('send-pdf').disabled = !count;
   const sent = localStorage.getItem('sent:' + state.month);
-  const who = `본인 ${p.email}\n담당자 ${p.manager}`;
+  const who = p.manager ? `본인 ${p.email}\n담당자 ${p.manager}` : `본인 ${p.email}만 (담당자 메일 없음)`;
   $('send-sub').textContent = !count ? '이 달에는 보낼 영수증이 없어요.'
-    : !(p.email && p.manager) ? '설정에서 본인·담당자 메일을 넣어 주세요.'
+    : !p.email ? '설정에서 본인 메일을 넣어 주세요.'
     : sent ? `${who}\n${m}월 보냄 · ${fmtSent(sent)} (다시 보낼 수 있어요)`
       : who;
 }
@@ -735,7 +735,7 @@ async function onSendPdf() {
   if (!ClaudeEngine.ready()) return needPasscode('메일을 보내려면 앱 암호를 먼저 넣어 주세요.');
   if (!p.name) return needProfile('s-name', '양식에 들어갈 성명을 넣어 주세요.');
   if (!EMAIL_RE.test(p.email)) return needProfile('s-email', '본인 메일을 넣어 주세요.');
-  if (!EMAIL_RE.test(p.manager)) return needProfile('s-manager', '식대 담당자 메일을 넣어 주세요.');
+  if (p.manager && !EMAIL_RE.test(p.manager)) return needProfile('s-manager', '담당자 메일 주소를 확인해 주세요.');
   if (!p.signature) return needProfile('sig-open', '서명을 그려 주세요.');
   const rows = await DB.listMonth(state.month);
   if (!rows.length) return toast('이 달에는 보낼 영수증이 없어요.');
@@ -743,17 +743,18 @@ async function onSendPdf() {
   const label = `${y}년 ${Number(m)}월`;
   const cap = getCap();
   const total = rows.reduce((a, r) => a + claimOf(r.amount, cap), 0);
-  if (!confirm(`${label} 식대 ${rows.length}건 (${won(total)})을 보낼까요?\n\n본인: ${p.email}\n담당자: ${p.manager}`)) return;
+  const toLines = p.manager ? `본인: ${p.email}\n담당자: ${p.manager}` : `본인: ${p.email}\n담당자: 없음 (본인에게만 보내요)`;
+  if (!confirm(`${label} 식대 ${rows.length}건 (${won(total)})을 보낼까요?\n\n${toLines}`)) return;
   try {
     busy(true, 'PDF 만드는 중…');
     await new Promise((r) => setTimeout(r, 30));
     const pdf = await Report.build(state.month, rows, p, cap);
     busy(true, '메일 보내는 중…');
-    const res = await Report.send({ pdf, to: [p.email, p.manager], name: p.name, monthLabel: label });
+    const res = await Report.send({ pdf, to: p.manager ? [p.email, p.manager] : [p.email], name: p.name, monthLabel: label });
     busy(false);
     localStorage.setItem('sent:' + state.month, new Date().toISOString());
     updateSendButton(rows.length);
-    showSent(true, '보냈어요', `${label} 식대 ${rows.length}건 (${won(total)})\n\n받는 사람\n본인: ${p.email}\n담당자: ${p.manager}\n\n본인 메일함에도 같은 메일이 도착해요.`);
+    showSent(true, '보냈어요', `${label} 식대 ${rows.length}건 (${won(total)})\n\n받는 사람\n${toLines}${p.manager ? '\n\n본인 메일함에도 같은 메일이 도착해요.' : ''}`);
   } catch (err) {
     console.error(err);
     busy(false);
