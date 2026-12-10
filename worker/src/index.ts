@@ -58,6 +58,9 @@ async function sendMail(request: Request, env: Env, h: Record<string, string>): 
     body: JSON.stringify({
       secret: env.MAIL_SECRET,
       to: recipients,
+      // 보낸 사람 주소는 현철님 Gmail이지만, 이름은 사용자 이름으로 보이고 답장은 사용자 본인에게 간다
+      fromName: name ? `${name} (밥값노트)` : "밥값노트",
+      replyTo: list[0],
       subject: `[밥값노트] ${who}${month} 식대 영수증`,
       body: `${who}${month} 식대 영수증 PDF를 보내드립니다.\n\n- 밥값노트에서 자동 발송된 메일입니다.`,
       filename: `식대_${month.replace(/\s+/g, "")}${name ? "_" + name : ""}.pdf`,

@@ -17,10 +17,10 @@ function doPost(e) {
     var to = (req.to || []).filter(function (a) { return /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(a); });
     if (!to.length || to.length > 3) return reply({ ok: false, error: '받는 사람이 올바르지 않아요.' });
     var pdf = Utilities.newBlob(Utilities.base64Decode(req.pdf), 'application/pdf', req.filename || '식대.pdf');
-    GmailApp.sendEmail(to.join(','), req.subject || '[밥값노트] 식대 영수증', req.body || '', {
-      name: '밥값노트',
-      attachments: [pdf],
-    });
+    var opts = { name: String(req.fromName || '밥값노트').slice(0, 60), attachments: [pdf] };
+    // 답장은 앱 사용자 본인에게 가도록
+    if (/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(req.replyTo || '')) opts.replyTo = req.replyTo;
+    GmailApp.sendEmail(to.join(','), req.subject || '[밥값노트] 식대 영수증', req.body || '', opts);
     return reply({ ok: true });
   } catch (err) {
     return reply({ ok: false, error: '메일 발송 중 오류: ' + err.message });
