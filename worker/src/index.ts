@@ -7,7 +7,6 @@
 //   APP_PASSCODE       앱 설정에 넣는 암호 (아무나 내 크레딧을 쓰지 못하게)
 //   MAIL_SCRIPT_URL    메일 발송용 Google Apps Script 웹 앱 주소 (worker/mail-script.gs)
 //   MAIL_SECRET        Apps Script와 같이 정해 둔 비밀 문구 (스크립트 주소만 알아서는 못 보내게)
-//   MANAGER_EMAIL      식대 담당자 메일 주소 (모든 PDF 메일에 함께 들어간다)
 // 일반 설정(wrangler.toml):
 //   ALLOWED_ORIGIN     앱 주소 (https://keechulee-stack.github.io)
 
@@ -21,19 +20,21 @@ interface Env {
   ALLOWED_ORIGIN: string;
   MAIL_SCRIPT_URL?: string;
   MAIL_SECRET?: string;
-  MANAGER_EMAIL?: string;
 }
 
 const MAX_PDF_BYTES = 15 * 1024 * 1024;
 const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 
-// 앱이 만든 PDF를 Apps Script로 넘겨 현철님 Gmail로 보낸다 (본인 + 담당자)
+// 앱이 만든 PDF를 Apps Script로 넘겨 현철님 Gmail로 보낸다 (본인 + 담당자, 주소는 앱 설정에서)
 async function sendMail(request: Request, env: Env, h: Record<string, string>): Promise<Response> {
   if (!env.MAIL_SCRIPT_URL || !env.MAIL_SECRET) {
     return json({ error: "메일 발송이 아직 설정되지 않았어요." }, 503, h);
   }
-  const to = (request.headers.get("X-Mail-To") || "").trim();
-  if (!EMAIL_RE.test(to)) return json({ error: "받을 메일 주소를 확인해 주세요." }, 400, h);
+  // X-Mail-To: 본인 주소, 담당자 주소 (쉼표로 최대 2개, 앱 설정에서 입력)
+  const list = (request.headers.get("X-Mail-To") || "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (!list.length || list.length > 2 || !list.every((x) => EMAIL_RE.test(x))) {
+    return json({ error: "받을 메일 주소를 확인해 주세요." }, 400, h);
+  }
   const dec = (k: string) => {
     try { return decodeURIComponent(request.headers.get(k) || ""); } catch { return ""; }
   };
@@ -49,9 +50,7 @@ async function sendMail(request: Request, env: Env, h: Record<string, string>): 
   let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
 
-  const recipients = [to];
-  const manager = (env.MANAGER_EMAIL || "").trim();
-  if (EMAIL_RE.test(manager) && manager.toLowerCase() !== to.toLowerCase()) recipients.push(manager);
+  const recipients = [...new Set(list.map((x) => x.toLowerCase()))];
   const who = name ? `${name} ` : "";
   const res = await fetch(env.MAIL_SCRIPT_URL, {
     method: "POST",
