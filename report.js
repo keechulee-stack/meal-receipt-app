@@ -71,6 +71,24 @@ const Report = (() => {
     return c;
   }
 
+  // 사진 열기: createImageBitmap 이 안 되면 <img> 로 한 번 더 시도. 둘 다 안 되면 null.
+  async function decodeImage(blob) {
+    if (!(blob instanceof Blob) || !blob.size) return null;
+    try { return await createImageBitmap(blob); } catch {}
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = new Image(); img.src = url;
+      await img.decode();
+      return img.naturalWidth ? img : null;
+    } catch { return null; } finally { setTimeout(() => URL.revokeObjectURL(url), 0); }
+  }
+  // 사진이 열리는지 확인 (보내기 전 점검용)
+  async function checkPhoto(blob) {
+    const img = await decodeImage(blob);
+    if (img && img.close) img.close();
+    return !!img;
+  }
+
   // 증빙 한 쪽 (최대 4장)
   async function evidencePage({ monthNum, name, items, pageNo, pageCount }) {
     const { c, g } = newPage();
@@ -88,13 +106,14 @@ const Report = (() => {
       if (it.amount > it.claim) { g.fillText(`${won(it.claim)}원 (영수증 ${won(it.amount)}원)`, x + cw - 14, y + 26); }
       else g.fillText(`${won(it.claim)}원`, x + cw - 14, y + 26);
       const bx = x + 12, by = y + 50, bw = cw - 24, bh = ch - 62;
-      try {
-        const bmp = await createImageBitmap(it.image);
-        const s = Math.min(bw / bmp.width, bh / bmp.height);
-        const dw = bmp.width * s, dh = bmp.height * s;
-        g.drawImage(bmp, bx + (bw - dw) / 2, by + (bh - dh) / 2, dw, dh);
-        bmp.close && bmp.close();
-      } catch {
+      const img = await decodeImage(it.image);
+      if (img) {
+        const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        const s = Math.min(bw / w, bh / h);
+        const dw = w * s, dh = h * s;
+        g.drawImage(img, bx + (bw - dw) / 2, by + (bh - dh) / 2, dw, dh);
+        img.close && img.close();
+      } else {
         font(g, 18); g.textAlign = 'center'; g.fillStyle = '#888'; g.fillText('사진을 불러오지 못했어요', bx + bw / 2, by + bh / 2); g.fillStyle = '#000';
       }
     }
@@ -162,7 +181,7 @@ const Report = (() => {
     for (let p = 0; p < formCount; p++) {
       pages.push(formPage({ monthNum, name: profile.name, rows: list.slice(p * ROWS, (p + 1) * ROWS), startNo: p * ROWS + 1, signature, showTotal: p === formCount - 1, total }));
     }
-    const withPhoto = list.filter((r) => r.image);
+    const withPhoto = list.filter((r) => r.image || r.photoBroken);
     const evCount = Math.ceil(withPhoto.length / 4);
     for (let p = 0; p < evCount; p++) {
       pages.push(await evidencePage({ monthNum, name: profile.name, items: withPhoto.slice(p * 4, p * 4 + 4), pageNo: p + 1, pageCount: evCount }));
@@ -194,5 +213,5 @@ const Report = (() => {
     return body;
   }
 
-  return { build, send };
+  return { build, send, checkPhoto };
 })();
