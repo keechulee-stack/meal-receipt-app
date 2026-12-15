@@ -77,6 +77,8 @@ async function renderList() {
 
   const ul = $('receipt-list');
   ul.innerHTML = '';
+  const lis = new Map();
+  const token = ++listToken;
   let total = 0;
   for (const r of rows) {
     total += claimOf(r.amount, cap);
@@ -95,11 +97,104 @@ async function renderList() {
     }
     li.querySelector('button').addEventListener('click', () => openEdit(r));
     ul.appendChild(li);
+    lis.set(r.id, li);
   }
   $('sum-count').textContent = `청구 합계 ${rows.length}건`;
   $('sum-total').textContent = won(total);
   $('empty-msg').hidden = rows.length > 0;
   updateSendButton(rows.length);
+  // 사진이 열리는지 확인해서 깨진 건 빨갛게 표시 (B안)
+  const bad = await findBroken(rows);
+  if (token !== listToken) return;
+  for (const r of bad) {
+    const li = lis.get(r.id);
+    if (!li) continue;
+    li.classList.add('bad');
+    const tag = document.createElement('span');
+    tag.className = 'tag'; tag.textContent = '사진 다시 찍기';
+    tag.addEventListener('click', (e) => { e.stopPropagation(); startRetake(r); });
+    li.querySelector('.amount').before(tag);
+  }
+  updateSendButton(rows.length, bad.length);
+}
+
+// ---------- 사진이 깨진 영수증 찾기 ----------
+// 사진을 실제로 열어 보고 안 열리면 '깨짐'. 결과는 기억해 두고(같은 사진은 다시 안 염) 다시 찍으면 지운다.
+let listToken = 0;
+const photoChecks = new Map(); // 'id:크기' → Promise<bool>
+const brokenIds = new Set();
+function photoOk(r) {
+  if (!r.image) return Promise.resolve(!!r.photoDeleted && !r.photoBroken); // '지난달 사진 정리'로 지운 건 정상
+  const key = `${r.id}:${r.image.size}`;
+  if (!photoChecks.has(key)) photoChecks.set(key, Report.checkPhoto(r.image));
+  return photoChecks.get(key);
+}
+async function findBroken(rows) {
+  const oks = await Promise.all(rows.map(photoOk));
+  const bad = rows.filter((r, i) => !oks[i]);
+  rows.forEach((r, i) => (oks[i] ? brokenIds.delete(r.id) : brokenIds.add(r.id)));
+  return bad;
+}
+
+// 보내기 전에 깨진 사진이 있으면 보내지 않고 다시 찍게 한다 (A안)
+function openPhotoSheet(bad, rows) {
+  $('photo-title').textContent = `사진을 열 수 없는 영수증 ${bad.length}건`;
+  const ul = $('photo-list');
+  ul.innerHTML = '';
+  for (const r of bad) {
+    const li = document.createElement('li');
+    li.innerHTML = '<span></span><button type="button">다시 찍기</button>';
+    li.querySelector('span').textContent = `${rows.indexOf(r) + 1}. ${r.date.slice(5).replace('-', '/')} ${r.store || '(상호 없음)'}`;
+    li.querySelector('button').onclick = () => { $('photo-sheet').hidden = true; startRetake(r, true); };
+    ul.appendChild(li);
+  }
+  $('photo-sheet').hidden = false;
+}
+
+// ---------- 사진만 다시 찍기 ----------
+// 날짜·상호·금액은 그대로 두고 사진만 바꾼다.
+function startRetake(r, fromSheet = false) {
+  state.retake = { record: r, fromSheet };
+  $('retake-input').click(); // 누른 바로 그 순간에 열어야 휴대폰이 카메라를 띄워 준다
+}
+async function onRetakePhoto(e) {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file || !state.retake) return;
+  if (!ClaudeEngine.ready()) return needPasscode('앱 암호를 먼저 넣어 주세요.');
+  busy(true, '사진 준비 중…');
+  let canvas, corners;
+  try {
+    canvas = await MultiScan.loadForClaude(file);
+    busy(true, 'Claude가 영수증 찾는 중…');
+    const done = startEta();
+    const found = await MultiScan.detect(canvas).catch((err) => { console.error(err); return []; });
+    recordTime(done());
+    // 여러 장이 찍혔으면 금액이 같은 영수증을 고른다
+    const want = state.retake.record;
+    const hit = found.find((f) => Number(f.amount) === Number(want.amount)) || found[0];
+    if (hit) corners = MultiScan.refine(MultiScan.grayOf(canvas), hit.corners) || hit.corners;
+  } catch (err) {
+    console.error(err);
+    busy(false);
+    return toast('사진을 열지 못했어요. 다시 찍어 주세요.');
+  }
+  busy(false);
+  openCrop(canvas, 'retake', corners);
+}
+async function finishRetake(image) {
+  const { record, fromSheet } = state.retake;
+  state.retake = null;
+  const fresh = (await DB.get(record.id)) || record;
+  await DB.put({ ...fresh, image, photoBroken: false });
+  brokenIds.delete(record.id);
+  show('list');
+  await renderList();
+  if (!fromSheet) return toast('사진을 바꿨어요.');
+  const rows = await DB.listMonth(state.month);
+  const bad = await findBroken(rows);
+  if (bad.length) openPhotoSheet(bad, rows);
+  else toast('모두 고쳤어요. 이제 보낼 수 있어요.');
 }
 
 async function shiftMonth(delta) {
@@ -155,7 +250,7 @@ async function needPasscode(msg) {
 
 function openCrop(canvas, mode, corners) {
   state.cropMode = mode;
-  $('crop-done').textContent = mode === 'fix' ? '이 모서리로 바꾸기' : '다음';
+  $('crop-done').textContent = mode === 'fix' ? '이 모서리로 바꾸기' : mode === 'retake' ? '이 사진으로 바꾸기' : '다음';
   show('crop');
   // 화면이 보인 뒤에 크기를 계산해야 해서 한 프레임 늦춘다
   requestAnimationFrame(() => CropEditor.start(canvas, corners));
@@ -236,7 +331,9 @@ async function onCropDone() {
   try {
     const { src, corners } = CropEditor.result();
     const image = await Scan.process(src, corners);
-    if (state.cropMode === 'fix') {
+    if (state.cropMode === 'retake') {
+      await finishRetake(image);
+    } else if (state.cropMode === 'fix') {
       const it = state.review.items.at(state.fixIndex);
       it.image = image; it.corners = corners; it.refined = true; it.manual = true;
       state.review.src = src;
@@ -369,10 +466,13 @@ let previewUrl;
 function openEdit(r, isNew = false) {
   state.editing = { ...r };
   if (previewUrl) URL.revokeObjectURL(previewUrl);
-  previewUrl = r.image ? URL.createObjectURL(r.image) : '';
-  $('edit-preview').hidden = !r.image;
-  if (r.image) $('edit-preview').src = previewUrl;
-  $('edit-size').textContent = r.image ? `저장 크기 약 ${Math.round(r.image.size / 1024)}KB` : r.photoBroken ? '사진 파일이 손상돼 열 수 없어요. 영수증을 다시 찍어 주세요.' : '사진은 정리해서 지웠어요. 날짜·상호·금액만 남아 있어요.';
+  const broken = !!r.id && brokenIds.has(r.id);
+  previewUrl = r.image && !broken ? URL.createObjectURL(r.image) : '';
+  $('edit-preview').hidden = !previewUrl;
+  if (previewUrl) $('edit-preview').src = previewUrl;
+  $('edit-retake').hidden = !broken;
+  $('edit-size').textContent = broken ? '사진 파일이 손상돼 열 수 없어요. 영수증을 다시 찍어 주세요.'
+    : r.image ? `저장 크기 약 ${Math.round(r.image.size / 1024)}KB` : '사진은 정리해서 지웠어요. 날짜·상호·금액만 남아 있어요.';
   $('edit-title').textContent = isNew ? '새 영수증' : '영수증 수정';
   $('edit-delete').hidden = isNew;
   $('f-date').value = r.date || todayStr();
@@ -692,11 +792,14 @@ function formatAmountInput(el) {
 }
 
 // ---------- PDF 메일 보내기 ----------
-function updateSendButton(count) {
+function updateSendButton(count, badCount = 0) {
   const m = Number(state.month.split('-')[1]);
   const p = getProfile();
   $('send-pdf').textContent = `${m}월 식대 PDF 메일 보내기`;
   $('send-pdf').disabled = !count;
+  $('send-pdf').classList.toggle('warn', !!badCount);
+  $('send-sub').classList.toggle('warn', !!badCount);
+  if (badCount) { $('send-sub').textContent = `사진을 다시 찍을 영수증이 ${badCount}건 있어요`; return; }
   const sent = localStorage.getItem('sent:' + state.month);
   const who = p.manager ? `본인 ${p.email}\n담당자 ${p.manager}` : `본인 ${p.email}만 (담당자 메일 없음)`;
   $('send-sub').textContent = !count ? '이 달에는 보낼 영수증이 없어요.'
@@ -739,6 +842,8 @@ async function onSendPdf() {
   if (!p.signature) return needProfile('sig-open', '서명을 그려 주세요.');
   const rows = await DB.listMonth(state.month);
   if (!rows.length) return toast('이 달에는 보낼 영수증이 없어요.');
+  const bad = await findBroken(rows);
+  if (bad.length) return openPhotoSheet(bad, rows);
   const [y, m] = state.month.split('-');
   const label = `${y}년 ${Number(m)}월`;
   const cap = getCap();
@@ -777,7 +882,13 @@ function init() {
   }));
   $('camera-input').onchange = onPhoto;
   $('gallery-input').onchange = onPhoto;
-  $('crop-cancel').onclick = () => show(state.cropMode === 'single' ? 'list' : 'review');
+  $('crop-cancel').onclick = () => {
+    if (state.cropMode === 'retake') state.retake = null;
+    show(state.cropMode === 'single' || state.cropMode === 'retake' ? 'list' : 'review');
+  };
+  $('retake-input').onchange = onRetakePhoto;
+  $('photo-close').onclick = () => { $('photo-sheet').hidden = true; };
+  $('edit-retake').onclick = () => { ocrToken++; startRetake(state.editing); };
   $('review-cancel').onclick = () => {
     if (state.review && state.review.items.length && !confirm('확인 중인 영수증을 저장하지 않고 나갈까요?')) return;
     state.review = null;

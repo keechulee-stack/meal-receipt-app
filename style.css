@@ -277,3 +277,16 @@ body.no-scroll { overflow: hidden; }
 .inst-sheet .step .ico{width:44px;height:44px;border:1.5px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none;background:#fff}
 .inst-sheet .step p{margin:0;font-size:14px;line-height:1.5}.inst-sheet .step p small{color:var(--muted)}
 .inst-sheet .ok{width:100%;min-height:48px;margin-top:14px;border:0;border-radius:4px;background:var(--ink);color:var(--paper);font-weight:700;font-size:15px}
+
+/* 사진이 깨진 영수증 */
+.receipt-list li.bad button { color: var(--accent); }
+.receipt-list .tag { flex: none; font-family: 'Noto Sans KR', sans-serif; font-size: 11px; font-weight: 700; background: var(--accent); color: #fff; border-radius: 4px; padding: 3px 6px; }
+.send-btn.warn { border-color: #c9c2b4; color: #a9a294; }
+.send-sub.warn { color: var(--accent); font-weight: 700; }
+.photo-list { list-style: none; margin: 0; padding: 0; }
+.photo-list li { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; font-size: 14px; }
+.photo-list li span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.photo-list li button { flex: none; min-height: 38px; padding: 0 12px; border: 0; border-radius: 4px; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 14px; }
+.inst-sheet .ok.off { background: transparent; color: var(--ink); border: 2px solid var(--ink); }
+.retake-btn { display: block; width: 100%; min-height: 46px; margin: 4px 0 12px; border: 0; border-radius: 4px; background: var(--accent); color: #fff; font-weight: 700; font-size: 15px; }
+.retake-btn[hidden] { display: none; }

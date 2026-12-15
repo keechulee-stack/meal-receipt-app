@@ -102,6 +102,7 @@
     <div class="edit-body">
       <img id="edit-preview" class="preview" alt="영수증">
       <p id="edit-size" class="hint"></p>
+      <button id="edit-retake" class="retake-btn" type="button" hidden>사진 다시 찍기</button>
       <p id="ocr-status" class="ocr-status" hidden></p>
       <label class="field">날짜
         <input id="f-date" type="date" required>
@@ -178,6 +179,11 @@
     <h3 id="sent-title"></h3><p id="sent-body"></p>
     <div class="dlg-acts"><button id="sent-retry" type="button" class="dlg-sub">다시 보내기</button><button id="sent-ok" type="button" class="dlg-main">확인</button></div>
   </div></div>
+  <div class="inst-sheet photo-sheet" id="photo-sheet" hidden><div class="box"><h3 id="photo-title"></h3>
+    <p class="sub">이대로 보내면 증빙에 빈칸이 들어가요.<br>다시 찍으면 날짜·상호·금액은 그대로 두고 사진만 바꿔요.</p>
+    <ul id="photo-list" class="photo-list"></ul>
+    <button class="ok off" id="photo-close" type="button">닫기</button></div></div>
+  <input id="retake-input" type="file" accept="image/*" capture="environment" hidden>
   <div id="busy" class="busy" hidden><div class="spinner"></div><p id="busy-msg">처리 중…</p><div id="busy-eta" class="busy-eta" hidden><div class="bar"><i id="busy-bar"></i></div><p id="busy-time"></p></div></div>
   <div id="toast" class="toast" hidden></div>
 
