@@ -13,6 +13,12 @@
 <link rel="icon" href="icon.png">
 <title>우리 지도</title>
 <script>
+// 폰이 다크 모드여도 원래 색으로 보이게 한다. 크롬은 only light면 그대로 둔다.
+// 삼성 인터넷은 이것을 무시하고, 어두운 색을 따로 준비했다고 알린 화면만 그대로 두므로 그렇게 알리고 같은 색을 쓴다.
+var LIGHT = /SamsungBrowser/i.test(navigator.userAgent)
+  ? '<meta name="color-scheme" content="light dark"><style>:root{color-scheme:light dark}input,button,select,textarea{color-scheme:only light}@media (prefers-color-scheme:dark){:root{color-scheme:dark;background:#cfe3ab;color:#20352a}}</style>'
+  : '<meta name="color-scheme" content="only light"><style>:root{color-scheme:only light}</style>';
+document.write(LIGHT);
 // 안드로이드에만 설치 정보를 준다. 아이폰은 시작 주소가 바뀌어 링크의 열쇠가 빠지므로 주지 않는다.
 if (/Android/i.test(navigator.userAgent)) document.write('<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#cfe3ab">');
 </script>
@@ -61,7 +67,7 @@ button,input{font:inherit;width:100%;box-sizing:border-box;min-height:52px;borde
     ver = pg.v;
     window.DOOR = { call: function (f, a, ok, bad) { call(f, a, function (v, now) { ok(v); if (f === 'getState') fresh(now); }, bad); } };
     window.google = { script: { history: { push: function (s, _, n) { history.pushState(s, '', '#' + n); }, setChangeHandler: function (x) { window.addEventListener('popstate', function (e) { x({ state: e.state }); }); } } } }; // document.open 이 앞서 단 것을 지우므로 여기서 단다
-    document.open(); document.write(pg.h.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="viewport" content="width=390"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="우리 지도">' + icons)); document.close();
+    document.open(); document.write(pg.h.replace('<meta charset="utf-8">', '<meta charset="utf-8">' + LIGHT + '<meta name="viewport" content="width=390"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="우리 지도">' + icons)); document.close();
   }
   function open() {
     var pg = null; try { pg = JSON.parse(get(P)); } catch (e) { pg = null; }
