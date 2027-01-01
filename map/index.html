@@ -12,10 +12,14 @@
 <link rel="apple-touch-icon" sizes="180x180" href="https://keechulee-stack.github.io/meal-receipt-app/map/apple-touch-icon.png">
 <link rel="icon" href="icon.png">
 <title>우리 지도</title>
+<script>
+// 안드로이드에만 설치 정보를 준다. 아이폰은 시작 주소가 바뀌어 링크의 열쇠가 빠지므로 주지 않는다.
+if (/Android/i.test(navigator.userAgent)) document.write('<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#cfe3ab">');
+</script>
 <style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#cfe3ab;color:#20352a;font:18px/1.6 -apple-system,sans-serif;text-align:center;word-break:keep-all}
 main{padding:24px;max-width:340px}img{width:120px;border-radius:27px}h1{font-size:26px;margin:16px 0 8px}p{margin:0 0 16px}
-button,input{font:inherit;width:100%;box-sizing:border-box;min-height:52px;border-radius:26px;padding:0 18px}button{border:0;background:#ffe08a;color:inherit}input{border:2px solid #20352a;margin-bottom:10px}
+button,input{font:inherit;width:100%;box-sizing:border-box;min-height:52px;border-radius:26px;padding:0 18px}button{border:0;background:#ffe08a;color:inherit}button+button{margin-top:10px;background:none;border:2px solid #20352a}input{border:2px solid #20352a;margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -47,7 +51,7 @@ button,input{font:inherit;width:100%;box-sizing:border-box;min-height:52px;borde
       });
   }
   // 앱 화면으로 바꿔 쓰면 머리말이 통째로 바뀌므로 아이콘 태그를 옮겨 적는다
-  var icons = [].map.call(document.querySelectorAll('link[rel*="icon"]'), function (l) { return '<link rel="' + l.rel + '" href="' + l.href + '">'; }).join('');
+  var icons = [].map.call(document.querySelectorAll('link[rel*="icon"],link[rel="manifest"]'), function (l) { return '<link rel="' + l.rel + '" href="' + l.href + '">'; }).join('');
   var ver = '';
   function fresh(now) { // 새 화면이 올라왔으면 받아 두고 한 번만 다시 연다
     if (!now || now === ver) return;
@@ -61,17 +65,32 @@ button,input{font:inherit;width:100%;box-sizing:border-box;min-height:52px;borde
   }
   function open() {
     var pg = null; try { pg = JSON.parse(get(P)); } catch (e) { pg = null; }
-    if (pg && pg.h) { run(pg); return; }
+    if (pg && pg.h) { // 이 화면을 다 읽은 뒤에 바꿔야 앱 화면과 섞이지 않는다
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { run(pg); }, 0); }); else run(pg);
+      return;
+    }
     show('여는 중이에요.');
     call('page', [], function (html, v) { var p = { v: v, h: html }; put(P, JSON.stringify(p)); run(p); }, function (m, shut) { if (shut) ask(m); else show('열지 못했어요. 인터넷을 확인해 주세요.', '다시 열기', open); });
   }
   var home = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   if (!door) ask('앱에서 만든 링크로 열어 주세요.');
   else if (home) { put(K, JSON.stringify(door)); open(); }
-  else if (/KAKAOTALK|NAVER|Instagram|FBAN|Line\//i.test(navigator.userAgent)) show('여기서는 홈 화면에 추가할 수 없어요. 오른쪽 아래 메뉴에서 사파리로 열어 주세요.');
   else {
-    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // 아이폰에서는 이 화면에서 바로 추가해야 아이콘과 열쇠가 함께 담긴다
-    show("이 화면에서 공유 버튼을 누르고 '홈 화면에 추가'를 골라 주세요. 추가한 뒤에는 홈 화면의 크루즈 아이콘으로 여세요.", ios ? '' : '여기서 바로 열기', function () { open(); });
+    var ua = navigator.userAgent, android = /Android/i.test(ua);
+    var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    if (/KAKAOTALK/i.test(ua)) show(android ? "카톡 안에서는 홈 화면에 추가할 수 없어요. 버튼이 안 되면 오른쪽 아래 메뉴에서 '다른 브라우저로 열기'를 눌러 주세요." : '여기서는 홈 화면에 추가할 수 없어요. 버튼이 안 되면 오른쪽 아래 메뉴에서 사파리로 열어 주세요.', android ? '인터넷 앱으로 열기' : '사파리로 열기', function () { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); });
+    else if (/NAVER|Instagram|FBAN|Line\//i.test(ua)) show(android ? '여기서는 홈 화면에 추가할 수 없어요. 메뉴에서 크롬으로 열어 주세요.' : '여기서는 홈 화면에 추가할 수 없어요. 메뉴에서 사파리로 열어 주세요.');
+    else if (android) { // 설치된 앱은 링크 없이 열리므로 열쇠를 이 폰의 브라우저에 먼저 저장한다
+      put(K, JSON.stringify(door));
+      var way = /SamsungBrowser/i.test(ua) ? "오른쪽 아래 메뉴(≡)에서 '현재 페이지 추가'와 '홈 화면'을 차례로 눌러 주세요." : "오른쪽 위 메뉴(⋮)에서 '홈 화면에 추가'를 누르고, '설치'를 골라 주세요.";
+      var draw = function (e) {
+        show(e ? '아래 버튼을 누르면 크루즈 아이콘이 홈 화면에 생겨요.' : way, e ? '홈 화면에 추가' : '', function () { e.prompt(); e.userChoice.then(function (c) { if (c.outcome !== 'accepted') draw(null); }); });
+        var b = document.createElement('button'); b.textContent = '여기서 바로 열기'; b.onclick = open; box.appendChild(b);
+      };
+      draw(null);
+      window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); draw(e); });
+      window.addEventListener('appinstalled', function () { show('추가했어요. 이제 홈 화면의 크루즈 아이콘으로 여세요.'); });
+    } else show("이 화면에서 공유 버튼을 누르고 '홈 화면에 추가'를 골라 주세요. 추가한 뒤에는 홈 화면의 크루즈 아이콘으로 여세요.", ios ? '' : '여기서 바로 열기', function () { open(); }); // 아이폰에서는 이 화면에서 바로 추가해야 아이콘과 열쇠가 함께 담긴다
   }
 })();
 </script>
