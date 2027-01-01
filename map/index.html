@@ -8,7 +8,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="우리 지도">
-<link rel="apple-touch-icon" href="icon.png">
+<link rel="apple-touch-icon" href="https://keechulee-stack.github.io/meal-receipt-app/map/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="https://keechulee-stack.github.io/meal-receipt-app/map/apple-touch-icon.png">
 <link rel="icon" href="icon.png">
 <title>우리 지도</title>
 <style>
@@ -45,6 +46,8 @@ button,input{font:inherit;width:100%;box-sizing:border-box;min-height:52px;borde
         ok(r.v, r.ver);
       });
   }
+  // 앱 화면으로 바꿔 쓰면 머리말이 통째로 바뀌므로 아이콘 태그를 옮겨 적는다
+  var icons = [].map.call(document.querySelectorAll('link[rel*="icon"]'), function (l) { return '<link rel="' + l.rel + '" href="' + l.href + '">'; }).join('');
   var ver = '';
   function fresh(now) { // 새 화면이 올라왔으면 받아 두고 한 번만 다시 연다
     if (!now || now === ver) return;
@@ -54,7 +57,7 @@ button,input{font:inherit;width:100%;box-sizing:border-box;min-height:52px;borde
     ver = pg.v;
     window.DOOR = { call: function (f, a, ok, bad) { call(f, a, function (v, now) { ok(v); if (f === 'getState') fresh(now); }, bad); } };
     window.google = { script: { history: { push: function (s, _, n) { history.pushState(s, '', '#' + n); }, setChangeHandler: function (x) { window.addEventListener('popstate', function (e) { x({ state: e.state }); }); } } } }; // document.open 이 앞서 단 것을 지우므로 여기서 단다
-    document.open(); document.write(pg.h.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="viewport" content="width=390"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes">')); document.close();
+    document.open(); document.write(pg.h.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="viewport" content="width=390"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="우리 지도">' + icons)); document.close();
   }
   function open() {
     var pg = null; try { pg = JSON.parse(get(P)); } catch (e) { pg = null; }
@@ -66,7 +69,10 @@ button,input{font:inherit;width:100%;box-sizing:border-box;min-height:52px;borde
   if (!door) ask('앱에서 만든 링크로 열어 주세요.');
   else if (home) { put(K, JSON.stringify(door)); open(); }
   else if (/KAKAOTALK|NAVER|Instagram|FBAN|Line\//i.test(navigator.userAgent)) show('여기서는 홈 화면에 추가할 수 없어요. 오른쪽 아래 메뉴에서 사파리로 열어 주세요.');
-  else show("공유 버튼을 누르고 '홈 화면에 추가'를 골라 주세요. 추가한 뒤에는 홈 화면의 크루즈 아이콘으로 여세요.", '여기서 바로 열기', function () { open(); });
+  else {
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); // 아이폰에서는 이 화면에서 바로 추가해야 아이콘과 열쇠가 함께 담긴다
+    show("이 화면에서 공유 버튼을 누르고 '홈 화면에 추가'를 골라 주세요. 추가한 뒤에는 홈 화면의 크루즈 아이콘으로 여세요.", ios ? '' : '여기서 바로 열기', function () { open(); });
+  }
 })();
 </script>
 </body>
