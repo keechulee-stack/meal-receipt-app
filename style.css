@@ -290,3 +290,28 @@ body.no-scroll { overflow: hidden; }
 .inst-sheet .ok.off { background: transparent; color: var(--ink); border: 2px solid var(--ink); }
 .retake-btn { display: block; width: 100%; min-height: 46px; margin: 4px 0 12px; border: 0; border-radius: 4px; background: var(--accent); color: #fff; font-weight: 700; font-size: 15px; }
 .retake-btn[hidden] { display: none; }
+
+/* 앱 안 촬영 화면 */
+.cam-ov { position: fixed; inset: 0; z-index: 40; background: var(--dark); color: var(--bg); display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.cam-ov[hidden] { display: none; }
+.cam-ov header { display: grid; grid-template-columns: 72px 1fr 72px; align-items: center; min-height: 60px; padding: 0 8px; }
+.cam-ov header h1 { margin: 0; font-size: 17px; text-align: center; }
+.cam-ov header button { background: none; border: 0; font-size: 15px; min-height: 44px; }
+.cam-view { flex: 1; min-height: 0; position: relative; background: #24211c; }
+.cam-view video, .cam-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.cam-wait, .cam-tip { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap; }
+.cam-wait { top: 45%; font-size: 15px; }
+.cam-tip { bottom: 14px; background: rgba(36,33,28,.8); padding: 8px 14px; border-radius: 18px; font-size: 13px; }
+.cam-error { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 24px; text-align: center; font-size: 15px; line-height: 1.6; }
+.cam-error p { margin: 0; }
+.cam-bar { display: grid; grid-template-columns: 1fr 84px 1fr; align-items: center; gap: 12px; min-height: 124px; padding: 0 16px; }
+.cam-bar.check { grid-template-columns: 1fr 1.5fr; }
+.cam-pick { font-size: 15px; min-height: 48px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+#cam-shoot { width: 72px; height: 72px; margin: auto; padding: 0; border: 0; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 4px var(--dark), 0 0 0 7px var(--bg); }
+#cam-shoot:disabled { opacity: .35; }
+.cam-btn { min-height: 54px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--bg); border-radius: 12px; background: transparent; color: var(--bg); font-weight: 700; font-size: 16px; cursor: pointer; }
+.cam-btn.main { background: var(--bg); color: var(--ink); }
+.cam-ov:not([data-mode="wait"]) .cam-wait, .cam-ov:not([data-mode="live"]) .cam-tip.live,
+.cam-ov:not([data-mode="check"]) :is(.cam-tip.check, .cam-bar.check, #cam-shot),
+.cam-ov[data-mode="check"] :is(.cam-bar.shoot, #cam-video), .cam-ov:not([data-mode="error"]) .cam-error { display: none; }
+@media (orientation: landscape) and (max-height: 500px) { .cam-ov header { min-height: 44px; } .cam-bar { min-height: 88px; } }

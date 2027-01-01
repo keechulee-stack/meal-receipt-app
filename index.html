@@ -184,6 +184,21 @@
     <ul id="photo-list" class="photo-list"></ul>
     <button class="ok off" id="photo-close" type="button">닫기</button></div></div>
   <input id="retake-input" type="file" accept="image/*" capture="environment" hidden>
+  <!-- 앱 안 촬영 화면 (안드로이드) -->
+  <div id="cam-ov" class="cam-ov" data-mode="wait" hidden>
+    <header><button id="cam-cancel" type="button">취소</button><h1 id="cam-title">영수증 찍기</h1><span></span></header>
+    <div class="cam-view">
+      <video id="cam-video" playsinline muted></video>
+      <img id="cam-shot" alt="찍은 사진">
+      <p class="cam-wait">카메라 여는 중…</p>
+      <p class="cam-tip live">한 장에 영수증 6장까지 담아도 돼요</p>
+      <p class="cam-tip check">글씨가 또렷하게 보이나요?</p>
+      <div class="cam-error"><p id="cam-error-msg"></p>
+        <label class="cam-btn main">휴대폰 카메라로 찍기<input id="cam-native" type="file" accept="image/*" capture="environment" hidden></label></div>
+    </div>
+    <div class="cam-bar shoot"><label class="cam-pick">사진 고르기<input id="cam-gallery" type="file" accept="image/*" hidden></label><button id="cam-shoot" type="button" aria-label="찍기"></button><span></span></div>
+    <div class="cam-bar check"><button id="cam-again" type="button" class="cam-btn">다시 찍기</button><button id="cam-use" type="button" class="cam-btn main">이 사진 쓰기</button></div>
+  </div>
   <div id="busy" class="busy" hidden><div class="spinner"></div><p id="busy-msg">처리 중…</p><div id="busy-eta" class="busy-eta" hidden><div class="bar"><i id="busy-bar"></i></div><p id="busy-time"></p></div></div>
   <div id="toast" class="toast" hidden></div>
 
@@ -198,6 +213,7 @@
   <script src="ocr.js"></script>
   <script src="multiscan.js"></script>
   <script src="report.js"></script>
+  <script src="camera.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

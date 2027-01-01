@@ -155,11 +155,15 @@ function openPhotoSheet(bad, rows) {
 // 날짜·상호·금액은 그대로 두고 사진만 바꾼다.
 function startRetake(r, fromSheet = false) {
   state.retake = { record: r, fromSheet };
+  if (Camera.supported()) return Camera.open((file) => { file ? retakePhoto(file) : (state.retake = null); });
   $('retake-input').click(); // 누른 바로 그 순간에 열어야 휴대폰이 카메라를 띄워 준다
 }
 async function onRetakePhoto(e) {
   const file = e.target.files[0];
   e.target.value = '';
+  return retakePhoto(file);
+}
+async function retakePhoto(file) {
   if (!file || !state.retake) return;
   if (!ClaudeEngine.ready()) return needPasscode('앱 암호를 먼저 넣어 주세요.');
   busy(true, '사진 준비 중…');
@@ -230,6 +234,9 @@ state.review = null; // { src, items: [{ image, corners, date, store, amount, re
 async function onPhoto(e) {
   const file = e.target.files[0];
   e.target.value = '';
+  return usePhoto(file);
+}
+async function usePhoto(file) {
   if (!file) return;
   if (!ClaudeEngine.ready()) return needPasscode('앱 암호를 먼저 넣어 주세요.');
   return multiPhoto(file);
@@ -876,10 +883,15 @@ function init() {
   enableSwipe($('screen-list'));
   // 암호가 없으면 카메라·사진첩을 열기 전에 바로 암호 칸으로 보낸다
   document.querySelectorAll('.fab').forEach((el) => el.addEventListener('click', (e) => {
-    if (ClaudeEngine.ready()) return;
+    if (ClaudeEngine.ready()) {
+      // 안드로이드는 카메라 앱을 띄우지 않고 앱 안에서 찍는다 (camera.js)
+      if (el.contains($('camera-input')) && Camera.supported()) { e.preventDefault(); Camera.open(usePhoto); }
+      return;
+    }
     e.preventDefault();
     needPasscode('영수증을 찍으려면 앱 암호를 먼저 넣어 주세요.');
   }));
+  Camera.init();
   $('camera-input').onchange = onPhoto;
   $('gallery-input').onchange = onPhoto;
   $('crop-cancel').onclick = () => {
