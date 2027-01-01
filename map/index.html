@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="우리 지도">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>우리 지도</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#cfe3ab;color:#20352a;font:18px/1.6 -apple-system,sans-serif;text-align:center;word-break:keep-all}
+main{padding:24px;max-width:340px}img{width:120px;border-radius:27px}h1{font-size:26px;margin:16px 0 8px}p{margin:0 0 16px}
+button,input{font:inherit;width:100%;box-sizing:border-box;min-height:52px;border-radius:26px;padding:0 18px}button{border:0;background:#ffe08a;color:inherit}input{border:2px solid #20352a;margin-bottom:10px}
+</style>
+</head>
+<body>
+<main><img src="icon.png" alt=""><h1>우리 지도</h1><div id="box" aria-live="polite"></div></main>
+<script>
+(function () {
+  var box = document.getElementById('box'), K = 'map.door', P = 'map.page', mem = {};
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return mem[k] || null; } }
+  function put(k, v) { mem[k] = v; try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* 저장이 막혀도 이번에는 열린다 */ } }
+  function read(t) { var m = /#k=([0-9a-f]{64})&s=([\w-]{20,120})$/.exec(String(t).trim()); return m ? { k: m[1], s: m[2] } : null; }
+  function show(text, label, fn, ask) {
+    box.textContent = ''; var p = document.createElement('p'); p.textContent = text; box.appendChild(p);
+    var i; if (ask) { i = document.createElement('input'); i.setAttribute('aria-label', '링크'); i.placeholder = '링크 붙여 넣기'; i.autocomplete = 'off'; box.appendChild(i); }
+    if (label) { var b = document.createElement('button'); b.textContent = label; b.onclick = function () { fn(i && i.value); }; box.appendChild(b); }
+  }
+  function ask(text) { show(text, '열기', function (v) { var d = read(v); if (d) { put(K, JSON.stringify(d)); door = d; open(); } else ask('링크가 맞지 않아요. 전체를 다시 복사해 주세요.'); }, true); }
+  var door = read(location.hash);
+  if (!door) try { door = JSON.parse(get(K)); } catch (e) { door = null; }
+
+  function call(f, a, ok, bad) {
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, 60000);
+    fetch('https://script.google.com/macros/s/' + door.s + '/exec', { method: 'POST', body: JSON.stringify({ k: door.k, f: f, a: a }), credentials: 'omit', referrerPolicy: 'no-referrer', signal: c.signal })
+      .then(function (r) { return r.json(); })
+      .then(function (r) { clearTimeout(t); return r; }, function () { clearTimeout(t); return { e: '', net: 1 }; })
+      .then(function (r) {
+        if (r.no) { put(K, null); put(P, null); bad('이 링크는 막혔어요. 구글에 로그인한 앱에서 링크를 다시 만들어 주세요.', true); return; }
+        if (r.e !== undefined) { bad(r.e); return; }
+        ok(r.v, r.ver);
+      });
+  }
+  var ver = '';
+  function fresh(now) { // 새 화면이 올라왔으면 받아 두고 한 번만 다시 연다
+    if (!now || now === ver) return;
+    call('page', [], function (html, v) { put(P, JSON.stringify({ v: v, h: html })); try { if (sessionStorage.getItem('map.re') === v) return; sessionStorage.setItem('map.re', v); } catch (e) { return; } location.reload(); }, function () {});
+  }
+  function run(pg) {
+    ver = pg.v;
+    window.DOOR = { call: function (f, a, ok, bad) { call(f, a, function (v, now) { ok(v); if (f === 'getState') fresh(now); }, bad); } };
+    window.google = { script: { history: { push: function (s, _, n) { history.pushState(s, '', '#' + n); }, setChangeHandler: function (x) { window.addEventListener('popstate', function (e) { x({ state: e.state }); }); } } } }; // document.open 이 앞서 단 것을 지우므로 여기서 단다
+    document.open(); document.write(pg.h.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="viewport" content="width=390"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes">')); document.close();
+  }
+  function open() {
+    var pg = null; try { pg = JSON.parse(get(P)); } catch (e) { pg = null; }
+    if (pg && pg.h) { run(pg); return; }
+    show('여는 중이에요.');
+    call('page', [], function (html, v) { var p = { v: v, h: html }; put(P, JSON.stringify(p)); run(p); }, function (m, shut) { if (shut) ask(m); else show('열지 못했어요. 인터넷을 확인해 주세요.', '다시 열기', open); });
+  }
+  var home = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  if (!door) ask('앱에서 만든 링크로 열어 주세요.');
+  else if (home) { put(K, JSON.stringify(door)); open(); }
+  else if (/KAKAOTALK|NAVER|Instagram|FBAN|Line\//i.test(navigator.userAgent)) show('여기서는 홈 화면에 추가할 수 없어요. 오른쪽 아래 메뉴에서 사파리로 열어 주세요.');
+  else show("공유 버튼을 누르고 '홈 화면에 추가'를 골라 주세요. 추가한 뒤에는 홈 화면의 크루즈 아이콘으로 여세요.", '여기서 바로 열기', function () { open(); });
+})();
+</script>
+</body>
+</html>
